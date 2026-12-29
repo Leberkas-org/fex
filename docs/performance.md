@@ -19,6 +19,15 @@ and the stalls. The files were most likely cached. Medians, with the range in br
 - An earlier run of the same day, while the computer was busier, had single stalls of 57 and 59 ms and a first item after 52 ms.
 - **Not covered:** a start after a reboot, when nothing is cached.
 
+## Start with a remembered session
+
+Measured with the check `session-speed`, 12 starts each, in ms. The target for the first usable window is 500 ms.
+
+| Remembered | First window answers | All windows answer |
+|---|---|---|
+| 1 window with 1 tab | 343 (319-420) | 344 (326-420) |
+| 3 windows with 20 tabs each | 388 (353-444) | 424 (389-481) |
+
 ## Right-click menu
 
 Measured with the check `menu-speed`, from the menu key until the menu is visible, in ms. The check looks about every 15 ms.
@@ -35,3 +44,20 @@ Measured with the check `menu-speed`, from the menu key until the menu is visibl
 - "Now" loads the extensions one second after the start, on a thread of their own.
 - The window answers within 5 ms while a menu is built, also with a program that hangs.
 - The hang was a real one, of Google Drive's extension on 2026-12-29. It waited 30 seconds for its program each time.
+
+## Git repositories
+
+Measured with the check `git-speed` on a generated repository with 150,000 commits (`scripts/make-big-repository.py`), 2026-12-29.
+
+| Measure | Result |
+|---|---|
+| First commits, after entering the folder's address | 413 ms (360-455) |
+| Longest UI stall while loading them | 4 ms (2-6) |
+| UI stall per page while scrolling | 3 ms (0-14) |
+| Longest UI stall while older commits are added | 2 ms (0-13) |
+| Private memory with 20,500 commits loaded | 193 MB |
+
+- With `git log --topo-order`, the first commits took 1,175 ms, because git then reads the whole history first.
+- The measures of v1 inside a repository, compared with the build before this change on the same day: start 372 ms (353 before), first
+  of 100,000 files 19 ms (10), longest stall 24 ms (30). All targets still hold.
+- The program is 28.6 MB. 1.95 MB of that are for web requests, which only the profile pictures need.

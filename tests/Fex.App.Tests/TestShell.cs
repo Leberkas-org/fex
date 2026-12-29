@@ -8,6 +8,7 @@ using Fex.Core.Locations;
 using Fex.Core.Settings;
 using Fex.Core.Shell;
 using Fex.Core.Tests;
+using Fex.Core.Tests.Git;
 using Fex.Windows;
 
 namespace Fex.App.Tests;
@@ -20,22 +21,44 @@ public sealed class TestShell : IDisposable, IShellLauncher, IShellMenu, IFileCl
 {
     private readonly TempFolder _settingsFolder = new();
     private readonly TestAreaGuard _runner;
-    private readonly SettingsStore _settings;
+    private readonly List<AppServices> _earlier = [];
+    private readonly GitSandbox _git = new();
     private ClipboardFiles? _clipboard;
     private bool _isOwn;
 
     public TestShell()
     {
         _runner = new TestAreaGuard(Temp.Path, new FileOperationRunner());
-        _settings = new SettingsStore(_settingsFolder.Path, () => [Temp.Path]);
-        Services = new AppServices(
-            new ShellServices(new ShellImages(), this, this, this, this, this, new ShellTypeNames(), new ExplorerNameComparer()),
-            _settings, action => Dispatcher.UIThread.Post(action), reader => Reader = new GatedReader(reader));
+        Services = Start();
     }
+
+    private AppServices Start() => new(
+        new ShellServices(new ShellImages(), this, this, this, this, this, new ShellTypeNames(), new ExplorerNameComparer()),
+        new SettingsStore(_settingsFolder.Path, () => [Temp.Path]), _settingsFolder.Path,
+        action => Dispatcher.UIThread.Post(action), reader => Reader = new GatedReader(reader), _git.Environment, Web);
+
+    /// <summary>The app ends and starts again, but opens no window yet.</summary>
+    /// <param name="crash">The first one gets no chance to save anything.</param>
+    public void Restart(bool crash = false)
+    {
+        if (crash)
+            _earlier.Add(Services);
+        else
+            Services.Dispose();
+        Services = Start();
+    }
+
+    public string SessionFile => System.IO.Path.Combine(_settingsFolder.Path, "session.json");
 
     public TempFolder Temp { get; } = new();
 
-    public AppServices Services { get; }
+    /// <summary>Repositories of the test. They lie in a folder of their own.</summary>
+    public GitSandbox Git => _git;
+
+    /// <summary>Takes the place of Gravatar.</summary>
+    public WebStandIn Web { get; } = new();
+
+    public AppServices Services { get; private set; }
 
     public GatedReader Reader { get; private set; } = null!;
 
@@ -97,11 +120,16 @@ public sealed class TestShell : IDisposable, IShellLauncher, IShellMenu, IFileCl
     public void Dispose()
     {
         Reader.Open();
-        foreach (var window in Services.Windows.All.ToList())
-            window.Close();
-        Services.Dispose();
+        foreach (var services in _earlier.Append(Services))
+        {
+            foreach (var window in services.Windows.All.ToList())
+                window.Close();
+            services.Dispose();
+        }
+
         _settingsFolder.Dispose();
         Temp.Dispose();
+        _git.Dispose();
         Assert.Empty(_runner.Refused);
     }
 

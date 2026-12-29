@@ -26,20 +26,32 @@ public enum ItemsChange
 public sealed class TabViewModel : IDisposable
 {
     private readonly SettingsStore _settings;
-    private readonly ITabSession _session;
+    private readonly ITabService _tabs;
+    private readonly Action<Action> _post;
+    private readonly bool _isRestored;
+    private ITabSession? _session;
+    private string? _unreachable;
     private bool _disposed;
     private bool _rearranged;
     private bool _navigated;
 
     /// <param name="post">Runs an action on the UI thread, in order.</param>
-    public TabViewModel(ITabService tabs, SettingsStore settings, Location location, Action<Action> post)
+    /// <param name="isRestored">
+    /// Do nothing until <see cref="Start"/>, and stay at the location even if it cannot be opened.
+    /// </param>
+    public TabViewModel(ITabService tabs, SettingsStore settings, Location location, Action<Action> post, bool isRestored = false)
     {
+        _tabs = tabs;
+        _post = post;
+        _isRestored = isRestored;
         _settings = settings;
         Location = location;
         View = settings.ViewOf(location);
-        _session = tabs.Open(location, settings.Current.ShowHiddenItems, e => post(() => On(e)));
+        HasOpened = !isRestored;
         settings.Changed += OnSettingsChanged;
         Selection.Changed += OnSelectionChanged;
+        if (!isRestored)
+            Start();
     }
 
     public Location Location { get; private set; }
@@ -47,7 +59,13 @@ public sealed class TabViewModel : IDisposable
     /// <summary>Target of a navigation that has not succeeded yet.</summary>
     public Location? Pending { get; private set; }
 
-    public bool IsLoading { get; private set; } = true;
+    public bool IsLoading { get; private set; }
+
+    /// <summary>False for a restored tab that has not shown its folder yet. Nothing should touch the folder then.</summary>
+    public bool HasOpened { get; private set; }
+
+    /// <summary>Why a restored tab does not show its folder. The user can refresh to try again.</summary>
+    public string? Unreachable => HasOpened || IsLoading ? null : _unreachable;
 
     public bool CanGoBack { get; private set; }
 
@@ -78,17 +96,27 @@ public sealed class TabViewModel : IDisposable
 
     public event Action? ViewChanged;
 
-    public void Navigate(Location location) => _session.Send(new TabCommand.Navigate(location, Remember()));
+    /// <summary>Opens the folder unless that has been done already.</summary>
+    public void Start()
+    {
+        if (_session is not null || _disposed)
+            return;
+        IsLoading = true;
+        View = _settings.ViewOf(Location);
+        _session = _tabs.Open(Location, _settings.Current.ShowHiddenItems, e => _post(() => On(e)), _isRestored);
+    }
 
-    public void GoBack() => _session.Send(new TabCommand.GoBack(Remember()));
+    public void Navigate(Location location) => Send(new TabCommand.Navigate(location, Remember()));
 
-    public void GoForward() => _session.Send(new TabCommand.GoForward(Remember()));
+    public void GoBack() => Send(new TabCommand.GoBack(Remember()));
 
-    public void GoUp() => _session.Send(new TabCommand.GoUp(Remember()));
+    public void GoForward() => Send(new TabCommand.GoForward(Remember()));
 
-    public void Refresh() => _session.Send(new TabCommand.Refresh());
+    public void GoUp() => Send(new TabCommand.GoUp(Remember()));
 
-    public void Cancel() => _session.Send(new TabCommand.Cancel());
+    public void Refresh() => Send(new TabCommand.Refresh());
+
+    public void Cancel() => Send(new TabCommand.Cancel());
 
     public void ShowError(string? message)
     {
@@ -126,19 +154,30 @@ public sealed class TabViewModel : IDisposable
     {
         _disposed = true;
         _settings.Changed -= OnSettingsChanged;
-        _session.Dispose();
+        _session?.Dispose();
     }
 
     private TabViewState Remember() => new(Selection.SelectedNames, Selection.Focused, ScrollOffset);
 
-    private void OnSettingsChanged() => Rearrange();
+    private void Send(TabCommand command)
+    {
+        Start();
+        _session?.Send(command);
+    }
+
+    private void OnSettingsChanged()
+    {
+        // A tab that has not started yet reads the settings when it does.
+        if (_session is not null)
+            Rearrange();
+    }
 
     private void OnSelectionChanged() => SelectionChanged?.Invoke();
 
     private void Rearrange()
     {
         _rearranged = true;
-        _session.Send(new TabCommand.Arrange(new Arrangement(View.Sort, Filter, _settings.Current.ShowHiddenItems)));
+        Send(new TabCommand.Arrange(new Arrangement(View.Sort, Filter, _settings.Current.ShowHiddenItems)));
     }
 
     private void On(TabEvent e)
@@ -163,6 +202,7 @@ public sealed class TabViewModel : IDisposable
 
             case TabEvent.Navigated navigated:
                 Location = navigated.Location;
+                HasOpened = true;
                 CanGoBack = navigated.CanGoBack;
                 CanGoForward = navigated.CanGoForward;
                 Pending = null;
@@ -187,7 +227,10 @@ public sealed class TabViewModel : IDisposable
                 break;
 
             case TabEvent.Failed failed:
-                Error = failed.Message;
+                if (!HasOpened && failed.Location.Equals(Location))
+                    _unreachable = failed.Message;
+                else
+                    Error = failed.Message;
                 StateChanged?.Invoke();
                 break;
         }

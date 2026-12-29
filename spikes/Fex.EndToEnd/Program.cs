@@ -34,9 +34,13 @@ try
         case "menu": checks.Menu(); break;
         case "menu-speed": checks.MenuSpeed(); break;
         case "create": checks.Create(); break;
+        case "session": checks.Session(); break;
+        case "session-speed": checks.SessionSpeed(); break;
         case "running": checks.Running(); break;
         case "network": checks.Network(); break;
         case "speed": checks.Speed(args[3]); break;
+        case "git": checks.Repository(); break;
+        case "git-speed": checks.RepositorySpeed(args[3]); break;
         default: throw new ArgumentException(args[2]);
     }
 }
@@ -76,11 +80,13 @@ internal sealed class Checks(string exe, string root, string profile)
         }
     }
 
-    private Process Launch(string folder)
+    private Process Launch(string? folder = null)
     {
         var start = new ProcessStartInfo(exe) { UseShellExecute = false };
         start.Environment["FEX_PROFILE"] = profile;
-        start.ArgumentList.Add(folder);
+        start.Environment["GIT_CONFIG_GLOBAL"] = GitSettings;
+        if (folder is not null)
+            start.ArgumentList.Add(folder);
         return Process.Start(start)!;
     }
 
@@ -105,10 +111,14 @@ internal sealed class Checks(string exe, string root, string profile)
             _app.WaitForExit();
         }
 
-        var settings = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "fex-" + profile);
-        if (Directory.Exists(settings))
-            Directory.Delete(settings, recursive: true);
+        if (Directory.Exists(SettingsFolder))
+            Directory.Delete(SettingsFolder, recursive: true);
     }
+
+    private string SettingsFolder =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "fex-" + profile);
+
+    private string SessionFile => Path.Combine(SettingsFolder, "session.json");
 
     private static AutomationElement? Find(nint window, ControlType type, Func<string, bool> name) =>
         AutomationElement.FromHandle(window)
@@ -494,12 +504,122 @@ internal sealed class Checks(string exe, string root, string profile)
             && Names(window) == "a.txt");
     }
 
+    /// <summary>Titles of the app's windows from front to back, without " - fex".</summary>
+    private string Titles() => string.Join(", ", OwnWindows()
+        .Where(w => w.Title.EndsWith(" - fex", StringComparison.Ordinal)).Select(w => w.Title[..^6]));
+
+    private nint WindowOf(string folder) =>
+        Wait(() => OwnWindows().FirstOrDefault(w => w.Title == folder + " - fex"))?.Handle
+        ?? throw new InvalidOperationException($"There is no window for {folder}, only: {Titles()}");
+
+    private void Reopens(string after, string expected)
+    {
+        if (!_app!.WaitForExit(5000))
+            throw new InvalidOperationException($"The app does not end: {after}");
+        _app = Launch();
+        Wait(() => Titles().Split(", ").Length == expected.Split(", ").Length && Titles().Length == expected.Length, 3);
+
+        // Anything that should not come back would have had the time to.
+        Thread.Sleep(300);
+        That($"{after}: {Titles()}", Titles() == expected);
+    }
+
+    public void Session()
+    {
+        foreach (var name in new[] { "one", "two", "three" })
+            File(name + @"\inside of " + name);
+        string FolderOf(string name) => Path.Combine(root, name);
+
+        _app = Launch();
+        That("the first start shows This PC", Wait(() => Titles() == "This PC"));
+        GoTo(WindowOf("This PC"), FolderOf("one"));
+        WindowOf("one");
+        Launch(FolderOf("two")).WaitForExit();
+        WindowOf("two");
+        Launch(FolderOf("three")).WaitForExit();
+        WindowOf("three");
+        Win.SetWindowPos(WindowOf("one"), 0, 150, 120, 900, 600, 0x14);
+        var placement = Win.PlacementOf(WindowOf("one"));
+
+        // The spec allows to lose the last two seconds.
+        Thread.Sleep(2000);
+        _app.Kill();
+        Reopens("after a crash", "three, two, one");
+        That("at the same place: " + Win.PlacementOf(WindowOf("one")), Win.PlacementOf(WindowOf("one")) == placement);
+        That("with its files", Wait(() => Names(WindowOf("one")) == "inside of one"));
+
+        Win.EndSession((uint)_app.Id);
+        Reopens("after signing out", "three, two, one");
+
+        Win.ShowWindow(WindowOf("one"), 3);
+        Thread.Sleep(300);
+        Win.PostMessageW(WindowOf("three"), Win.Close, 0, 0);
+        Win.PostMessageW(WindowOf("two"), Win.Close, 0, 0);
+        Wait(() => Titles() == "one");
+        Win.PostMessageW(WindowOf("one"), Win.Close, 0, 0);
+        Reopens("after closing one window after the other", "one");
+        var maximized = placement.Replace("state 1", "state 3", StringComparison.Ordinal);
+        That("maximized: " + Win.PlacementOf(WindowOf("one")), Win.PlacementOf(WindowOf("one")) == maximized);
+        Win.ShowWindow(WindowOf("one"), 9);
+        That("and back to its size: " + Win.PlacementOf(WindowOf("one")), Win.PlacementOf(WindowOf("one")) == placement);
+
+        Win.Press(WindowOf("one"), 'T', Win.Control);
+        WindowOf("This PC");
+        Win.Press(WindowOf("This PC"), 'W', Win.Control);
+        Win.Press(WindowOf("one"), 'W', Win.Control);
+        Reopens("after closing the last tab", "This PC");
+    }
+
+    public void SessionSpeed()
+    {
+        var folders = Enumerable.Range(0, 60).Select(i => $"folder {i:00}").ToList();
+        foreach (var folder in folders)
+            File(folder + @"\a.txt");
+
+        foreach (var (windows, tabs) in new[] { (1, 1), (3, 20) })
+        {
+            var (first, all) = (new List<double>(), new List<double>());
+            for (var run = 0; run < 12; run++)
+            {
+                Directory.CreateDirectory(SettingsFolder);
+                System.IO.File.WriteAllText(SessionFile, System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    Windows = Enumerable.Range(0, windows).Select(w => new
+                    {
+                        Tabs = folders.Skip(w * tabs).Take(tabs).Select(f => Path.Combine(root, f)),
+                        X = 50 + 40 * w, Y = 50 + 40 * w, Width = 1000, Height = 650,
+                    }),
+                }));
+                var watch = Stopwatch.StartNew();
+                _app = Launch();
+                List<Win.Window> open;
+                while ((open = [.. OwnWindows().Where(w => w.Title.EndsWith(" - fex", StringComparison.Ordinal))]).Count == 0 && watch.Elapsed.TotalSeconds < 5)
+                    Thread.Sleep(1);
+                Win.Delay(open[0].Handle);
+                first.Add(watch.Elapsed.TotalMilliseconds);
+                Wait(() => (open = [.. OwnWindows().Where(w => w.Title.EndsWith(" - fex", StringComparison.Ordinal))]).Count == windows);
+                foreach (var window in open)
+                    Win.Delay(window.Handle);
+                all.Add(watch.Elapsed.TotalMilliseconds);
+                That($"{windows} windows", open.Count == windows);
+                _app.Kill();
+                _app.WaitForExit();
+            }
+
+            Report($"{windows} windows with {tabs} tabs: start until the first window answers", first);
+            Report($"{windows} windows with {tabs} tabs: start until all windows answer", all);
+        }
+    }
+
     public void Speed(string bigFolder)
     {
         File("a.txt");
         var (windows, starts) = (new List<double>(), new List<double>());
         for (var i = 0; i < 15; i++)
         {
+            // Otherwise the window of the last run would come back as well.
+            if (System.IO.File.Exists(SessionFile))
+                System.IO.File.Delete(SessionFile);
             var watch = Stopwatch.StartNew();
             _app = Launch(root);
             Win.Window? window;
@@ -595,6 +715,137 @@ internal sealed class Checks(string exe, string root, string profile)
         stop.Cancel();
         watcher.Wait();
         return (title, first, all, longest);
+    }
+
+    /// <summary>The checks do not depend on the settings of whoever runs them.</summary>
+    private string GitSettings => Path.Combine(root, "gitconfig");
+
+    private string Git(string repo, params string[] arguments)
+    {
+        var start = new ProcessStartInfo("git", arguments) { WorkingDirectory = repo, CreateNoWindow = true, RedirectStandardOutput = true };
+        start.Environment["GIT_CONFIG_GLOBAL"] = GitSettings;
+        using var git = Process.Start(start)!;
+        var output = git.StandardOutput.ReadToEnd().Trim();
+        git.WaitForExit();
+        return git.ExitCode == 0 ? output : throw new InvalidOperationException($"git {string.Join(' ', arguments)} failed");
+    }
+
+    private static List<string> Commits(nint window) => Find(window, ControlType.List, n => n == "Commits") is { } list
+        ? [.. list.FindAll(TreeScope.Children, Condition.TrueCondition).Cast<AutomationElement>().Select(c => c.Current.Name)]
+        : [];
+
+    private static bool HasButton(nint window, string name) => Wait(() => Find(window, ControlType.Button, n => n == name) is not null);
+
+    public void Repository()
+    {
+        // The address is the example of Gravatar's documentation and has a picture.
+        System.IO.File.WriteAllText(GitSettings, "[user]\nname = Sam Example\nemail = beau@dentedreality.com.au\n[init]\ndefaultBranch = main\n");
+        var repo = Path.Combine(root, "repository");
+        Directory.CreateDirectory(repo);
+        Git(repo, "init", "-q");
+        File(@"repository\a.txt");
+        Git(repo, "add", "-A");
+        Git(repo, "commit", "-q", "-m", "first");
+
+        var app = Start(repo);
+        That("the branch is shown", HasButton(app, "Branch main"));
+        Win.Press(app, 'P', Win.Alt);
+        That("the history lists the commit", Wait(() => Commits(app) is [var name] && name.StartsWith("first, Sam Example", StringComparison.Ordinal)));
+        Git(repo, "commit", "-q", "--allow-empty", "-m", "second");
+        That("a commit from a terminal appears", Wait(() => Commits(app).Count == 2));
+        Git(repo, "switch", "-q", "-c", "feature/x");
+        That("a branch from a terminal appears", HasButton(app, "Branch feature/x"));
+
+        var pictures = Path.Combine(SettingsFolder, "avatars");
+        Thread.Sleep(500);
+        That("no picture was requested yet", !Directory.Exists(pictures));
+        Click(app, "Show pictures");
+        That("a real picture was loaded after consent",
+            Wait(() => Directory.Exists(pictures) && Directory.GetFiles(pictures) is [var picture] && new FileInfo(picture).Length > 100, 20));
+
+        File(@"repository\b.txt");
+        That("nothing in the way: " + Git(repo, "status", "--porcelain"), Git(repo, "status", "--porcelain") == "?? b.txt");
+
+        // Fetching goes through the published app with a server that is a folder.
+        var server = Path.Combine(root, "server");
+        Git(root, "clone", "-q", "--bare", "repository", "server");
+        Git(repo, "remote", "add", "origin", server);
+        Wait(() => false, 1);
+        Click(app, "Fetch");
+        That("fetching works", Wait(() => Git(repo, "branch", "-r").Contains("origin/main", StringComparison.Ordinal)));
+        That("no console window appeared", !Win.Windows().Any(w => w.Class.Contains("Console", StringComparison.OrdinalIgnoreCase)));
+        Directory.Move(repo, repo + "2");
+        That("the folder can be renamed while it is open", Directory.Exists(repo + "2"));
+    }
+
+    public void RepositorySpeed(string repo)
+    {
+        System.IO.File.WriteAllText(GitSettings, "");
+        var parent = Path.GetDirectoryName(repo)!;
+        var app = Start(repo);
+        Win.Press(app, 'P', Win.Alt);
+        That("the history appears", Wait(() => Commits(app).Count > 5, 20));
+
+        double Enter(bool observe)
+        {
+            GoTo(app, parent);
+            Shows(app, Path.GetFileName(parent));
+            Thread.Sleep(300);
+            Win.Press(app, 'L', Win.Control);
+            Win.Type(app, repo);
+            var watch = Stopwatch.StartNew();
+            Win.PostMessageW(app, 0x100, 0x0D, 1);
+            if (observe)
+            {
+                var longest = 0.0;
+                while (watch.Elapsed.TotalSeconds < 2)
+                {
+                    longest = Math.Max(longest, Win.Delay(app));
+                    Thread.Sleep(1);
+                }
+
+                return longest;
+            }
+
+            Shows(app, Path.GetFileName(repo));
+            Wait(() => Commits(app).Count > 5);
+            return watch.Elapsed.TotalMilliseconds;
+        }
+
+        Report("from the address to the first commits", [.. Enumerable.Range(0, 7).Select(_ => Enter(observe: false))]);
+        Report("longest stall while loading", [.. Enumerable.Range(0, 7).Select(_ => Enter(observe: true))]);
+
+        Wait(() => Commits(app).Count > 5);
+        Find(app, ControlType.List, n => n == "Commits")!.SetFocus();
+        var (scroll, more) = (new List<double>(), new List<double>());
+        for (var i = 0; i < 100; i++)
+        {
+            Win.PostMessageW(app, 0x100, PageDown, 1);
+            scroll.Add(Win.Delay(app));
+            Thread.Sleep(10);
+        }
+
+        for (var i = 0; i < 40; i++)
+        {
+            Win.PostMessageW(app, 0x100, End, 1);
+            var longest = 0.0;
+            var watch = Stopwatch.StartNew();
+            while (watch.ElapsedMilliseconds < 400)
+            {
+                longest = Math.Max(longest, Win.Delay(app));
+                Thread.Sleep(1);
+            }
+
+            more.Add(longest);
+        }
+
+        Report("stall per page while scrolling", scroll);
+        Report("longest stall while older commits are added", more);
+        var last = Find(app, ControlType.List, n => n == "Commits")!.FindAll(TreeScope.Children, Condition.TrueCondition)
+            .Cast<AutomationElement>().Max(e => (int)e.GetCurrentPropertyValue(AutomationElement.PositionInSetProperty));
+        Console.WriteLine($"commits loaded in the end: {last}");
+        _app!.Refresh();
+        Console.WriteLine($"private memory: {_app.PrivateMemorySize64 >> 20} MB");
     }
 
     private static void Report(string what, List<double> times)

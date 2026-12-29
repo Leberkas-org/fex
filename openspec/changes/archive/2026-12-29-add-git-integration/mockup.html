@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>fex - git integration mockup</title>
+<meta name="claude:search" content="Clickable mockup of git features in a desktop file explorer. Buttons switch between a commit history graph with author pictures or initials, a list of changed files with a commit box, a file preview, a branch menu, a hook question and a merge conflict, in light and dark. Uses sample data and runs no git commands.">
+<style>
+:root{--window:#e8ebf0;--bar:#f7f9fc;--content:#fff;--input:#fff;--text:#1b1b1b;--second:#5f5f5f;--line:#d9dce1;--hover:#0000000f;--sel:#0067c038;--accent:#0067c0;--onaccent:#fff;--error:#c42b1c;--l0:#0067c0;--l1:#b14a00;--l2:#287a3c;--l3:#8a3fb0}
+[data-theme=dark]{--window:#1c1f24;--bar:#2a2d31;--content:#191919;--input:#1f2124;--text:#fff;--second:#c0c0c0;--line:#3a3d41;--hover:#ffffff14;--sel:#4cc2ff45;--accent:#4cc2ff;--onaccent:#000;--error:#ff99a4;--l0:#4cc2ff;--l1:#ffb067;--l2:#7fd694;--l3:#d9a2f5}
+*{box-sizing:border-box}
+body{margin:0;padding:20px;background:var(--window);color:var(--text);font:13px "Segoe UI Variable Text","Segoe UI",sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+button{background:none;border:0;border-radius:4px;padding:6px 10px;cursor:pointer}
+button:hover{background:var(--hover)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:-1px}
+.states{display:flex;flex-wrap:wrap;gap:6px;margin:0 auto 14px;max-width:1160px;align-items:center}
+.states button{border:1px solid var(--line);background:var(--content)}
+.states button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.states span{color:var(--second);margin-right:6px}
+.app{position:relative;max-width:1160px;height:690px;margin:auto;background:var(--content);border:1px solid var(--line);border-radius:8px;overflow:hidden;display:grid;grid-template-rows:40px 48px 44px 1fr 26px}
+.title{background:var(--window);padding:6px 8px 0}
+.tab{display:inline-block;background:var(--bar);padding:8px 40px 8px 14px;border-radius:8px 8px 0 0}
+.address{background:var(--bar);display:flex;gap:12px;align-items:center;padding:0 14px}
+.address div{flex:1;background:var(--input);border:1px solid var(--line);border-radius:4px;padding:6px 10px}
+.commands{background:var(--bar);border:solid var(--line);border-width:1px 0;display:flex;align-items:center;gap:4px;padding:0 8px}
+.sep{width:1px;height:22px;background:var(--line);margin:0 4px}
+.space{flex:1}
+.branch{display:flex;gap:8px;align-items:center;font-weight:600}
+.branch small{font-weight:400;color:var(--second)}
+.body{display:grid;grid-template-columns:150px 1fr 430px;min-height:0}
+.nav{padding:10px 6px;border-right:1px solid var(--line)}
+.nav div{padding:6px 10px;border-radius:4px}
+.nav .on{background:var(--sel)}
+.files{padding:6px;overflow:auto}
+.row{display:grid;grid-template-columns:1fr 100px;width:100%;text-align:left;padding:6px 10px}
+.row span:last-child,.head{color:var(--second)}
+.row[aria-selected=true]{background:var(--sel)}
+.pane{border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.views{display:flex;border-bottom:1px solid var(--line);padding:0 8px}
+.views button{border-radius:0;padding:10px 12px;border-bottom:2px solid transparent}
+.views button[aria-selected=true]{border-color:var(--accent);font-weight:600}
+.scroll{flex:1;overflow:auto;min-height:0}
+.graph{position:relative}
+.graph svg{position:absolute;left:0;top:0;pointer-events:none}
+.commit{display:flex;gap:6px;align-items:center;height:32px;width:100%;padding:0 10px 0 92px;border-radius:0;text-align:left;white-space:nowrap}
+.commit[aria-selected=true]{background:var(--sel)}
+.commit .s{flex:1;overflow:hidden;text-overflow:ellipsis}
+.commit time{color:var(--second);font-size:12px}
+.ref{border:1px solid var(--second);border-radius:3px;padding:0 5px;font-size:11px}
+.ref.cur{background:var(--accent);border-color:var(--accent);color:var(--onaccent);font-weight:700}
+.detail{border-top:1px solid var(--line);padding:12px 14px;max-height:215px;overflow:auto}
+.detail h2{font-size:14px;margin:0 0 4px}
+.who{display:flex;gap:10px;align-items:center;margin-bottom:8px;color:var(--second)}
+.who svg{flex:none}
+.offer{padding:10px 14px;border-bottom:1px solid var(--line);background:var(--bar)}
+.offer p{margin:0 0 8px;line-height:1.4}
+.narrow .body{grid-template-columns:150px 1fr 320px}
+.detail p{margin:0 0 8px;color:var(--second)}
+code{font:12px "Cascadia Mono",Consolas,monospace}
+.change{display:flex;gap:8px;align-items:center;padding:6px 14px}
+.change:hover{background:var(--hover)}
+.change span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.change small{color:var(--second)}
+.compose{border-top:1px solid var(--line);padding:12px 14px;display:grid;gap:8px}
+textarea,input[type=text]{width:100%;background:var(--input);border:1px solid var(--line);border-radius:4px;padding:7px 9px;resize:vertical}
+.primary{background:var(--accent);color:var(--onaccent);padding:7px 14px}
+.primary:hover{background:var(--accent);filter:brightness(1.08)}
+.primary:disabled{opacity:.45;cursor:default}
+.plain{border:1px solid var(--line)}
+.warn{padding:12px 14px;border-bottom:1px solid var(--line)}
+.warn b{color:var(--error)}
+.warn p{margin:4px 0 10px}
+.status{background:var(--bar);border-top:1px solid var(--line);padding:4px 14px;font-size:12px}
+.menu{position:absolute;left:330px;top:128px;width:300px;background:var(--bar);border:1px solid var(--line);border-radius:8px;padding:8px;box-shadow:0 8px 24px #0004}
+.menu button{display:flex;justify-content:space-between;width:100%;text-align:left}
+.menu h3{font-size:12px;font-weight:400;color:var(--second);margin:10px 10px 2px}
+.menu hr{border:0;border-top:1px solid var(--line);margin:6px 0}
+.shade{position:absolute;inset:0;background:#0006;display:grid;place-items:center;padding:20px}
+.dialog{width:480px;max-width:100%;background:var(--content);border:1px solid var(--line);border-radius:8px;padding:22px}
+.dialog h2{font-size:18px;margin:0 0 10px}
+.dialog p{line-height:1.45;margin:0 0 12px}
+.dialog .actions{display:grid;gap:8px;margin-top:16px}
+.dialog .actions button{text-align:left;padding:10px 14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="states" role="group" aria-label="Mockup state">
+  <span>Mockup, sample data. Show:</span>
+  <button data-state="history">History</button>
+  <button data-state="changes">Changes</button>
+  <button data-state="file">File selected</button>
+  <button data-state="menu">Branch menu</button>
+  <button data-state="hook">Hook question</button>
+  <button data-state="conflict">Conflict after pull</button>
+  <button id="width">Pane 430 / 320</button>
+  <button id="theme">Light / dark</button>
+</div>
+
+<main class="app">
+  <div class="title"><span class="tab">webshop</span></div>
+  <div class="address"><span>&larr;&ensp;&rarr;&ensp;&uarr;</span><div>D: &rsaquo; projects &rsaquo; webshop</div></div>
+  <div class="commands">
+    <button>New</button><i class="sep"></i><button>Cut</button><button>Copy</button><button>Paste</button><i class="sep"></i>
+    <button class="branch" id="branch" aria-haspopup="menu">feature/cart <small aria-label="2 ahead, 1 behind">&uarr;2 &darr;1</small> &#9662;</button>
+    <button class="git">Fetch</button><button class="git">Pull</button><button class="git">Push</button>
+    <span class="space"></span><button>Preview</button>
+  </div>
+  <div class="body">
+    <div class="nav"><div>Downloads</div><div>Desktop</div><div class="on">webshop</div><div>This PC</div></div>
+    <div class="files" id="files"></div>
+    <section class="pane" aria-label="Preview">
+      <div class="views" role="tablist" id="views">
+        <button role="tab" data-state="history">History</button>
+        <button role="tab" data-state="changes">Changes (<span id="count">4</span>)</button>
+      </div>
+      <div class="warn" id="warn" hidden>
+        <b>Pull stopped: 1 file has conflicts</b>
+        <p><code>src/cart.ts</code><br>Resolve it in your editor and finish the merge in a terminal, or abort the pull.</p>
+        <button class="plain">Abort pull...</button>
+      </div>
+      <div class="offer" id="offer" hidden>
+        <p><b>Show profile pictures from Gravatar?</b><br>fex sends a hash of each shown author's email address to gravatar.com. Without it you see initials.</p>
+        <button class="primary" data-pictures="on">Show pictures</button> <button class="plain" data-pictures="off">No, keep initials</button>
+      </div>
+      <div class="scroll" id="history"><div class="graph" id="graph"></div></div>
+      <div class="detail" id="detail"></div>
+      <div class="scroll" id="changes"></div>
+      <form class="compose" id="compose">
+        <label for="message">Commit message</label>
+        <textarea id="message" rows="3">Show the cart total with tax</textarea>
+        <button class="primary" id="commit"></button>
+      </form>
+      <div class="scroll" id="file" style="padding:12px"><code># Webshop<br><br>Run <b>npm start</b> and open the shop.</code></div>
+    </section>
+  </div>
+  <div class="status" id="status">6 items</div>
+
+  <div class="menu" id="menu" role="menu" hidden>
+    <input type="text" placeholder="Find a branch" aria-label="Find a branch">
+    <h3>Local</h3>
+    <button role="menuitem"><b>&#10003; feature/cart</b><small>current</small></button>
+    <button role="menuitem">main</button>
+    <button role="menuitem">fix/login</button>
+    <h3>Remote</h3>
+    <button role="menuitem">origin/feature/search</button>
+    <hr>
+    <button role="menuitem">New branch...</button>
+    <button role="menuitem">Always run hooks here <small>off</small></button>
+    <button role="menuitem" id="pictures">Profile pictures (Gravatar) <small></small></button>
+  </div>
+
+  <div class="shade" id="hook" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="hookTitle">
+      <h2 id="hookTitle">Commit without this repository's hooks?</h2>
+      <p>This commit would normally run <code>pre-commit</code> and <code>commit-msg</code>. They are programs stored in <code>D:\projects\webshop\.husky</code>, so fex does not run them unless you approve.</p>
+      <p>If you approve, hooks run with every git command you use here, also after a pull has changed them. You can turn this off in the branch menu.</p>
+      <div class="actions">
+        <button class="primary" data-state="changes">Continue without hooks</button>
+        <button class="plain" data-state="changes">Always run hooks in this repository</button>
+        <button class="plain" data-state="changes">Cancel</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const files = [['.husky','Folder'],['src','Folder'],['tests','Folder'],['.gitignore','1 KB'],['package.json','2 KB'],['README.md','1 KB']];
+// lane, subject, date, parents (row numbers), labels
+const commits = [
+  [0,'Show the cart total','10:42',[1],['*feature/cart']],
+  [0,'Add cart page','09:15',[3]],
+  [1,'Speed up product search','Yesterday',[3],['origin/main']],
+  [0,'Merge fix/login','Yesterday',[5,4],['main']],
+  [2,'Keep users signed in','Mon',[6],['fix/login']],
+  [0,'Update dependencies','Mon',[6]],
+  [0,'Release 1.4','Fri',[7],['v1.4']],
+  [0,'Add product filter','Fri',[9]],
+  [1,'Try new checkout','Thu',[9],['origin/feature/checkout']],
+  [0,'Add product list','Wed',[10]],
+  [0,'Set up the project','Tue',[]],
+];
+const changes = [['src/cart.ts','Changed'],['src/tax.ts','New'],['tests/cart.test.ts','Changed'],['src/old-total.ts','Deleted']];
+// name, initials, color, stand-in for a profile picture (null: none on Gravatar)
+const people = [
+  ['Sam Example','SE','#7a4fb5','<rect width="24" height="24" fill="#f3c6a5"/><path d="M0 24c2-9 22-9 24 0z" fill="#355c8a"/><circle cx="12" cy="11" r="5.5" fill="#c98a62"/><path d="M6 10c0-8 12-8 12 0-3-3-9-3-12 0z" fill="#3a2418"/>'],
+  ['Kim Sample','KS','#a8480f','<rect width="24" height="24" fill="#bfe3d0"/><path d="M0 24c2-8 22-8 24 0z" fill="#b8403a"/><path d="M5 18V10c0-8 14-8 14 0v8z" fill="#8c5a1e"/><circle cx="12" cy="12" r="5" fill="#f0c9a8"/>'],
+  ['Robin Test','RT','#20694a',null],
+];
+const authors = [0,0,1,0,2,1,0,2,1,0,0];
+let selected = 0, pictures = null;
+
+function avatar(row, cx, cy, r, border) {
+  const [, initials, color, picture] = people[authors[row]], id = `clip${row}-${r}`, k = r / 12;
+  const inside = pictures === 'on' && picture
+    ? `<clipPath id="${id}"><circle cx="${cx}" cy="${cy}" r="${r}"/></clipPath><g clip-path="url(#${id})"><g transform="translate(${cx - r} ${cy - r}) scale(${k})">${picture}</g></g>`
+    : `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${color}"/><text x="${cx}" y="${cy}" dy=".35em" text-anchor="middle" font-size="${r * .85}" font-weight="600" fill="#fff">${initials}</text>`;
+  return inside + `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${border}" stroke-width="2"/>`;
+}
+
+$('files').innerHTML = '<div class="row head"><span>Name</span><span>Size</span></div>' +
+  files.map(([n, s]) => `<button class="row" data-file="${n}"><span>${n}</span><span>${s}</span></button>`).join('');
+$('changes').innerHTML = changes.map(([n, k]) =>
+  `<label class="change"><input type="checkbox" checked><span>${n}</span><small>${k}</small></label>`).join('');
+
+function drawGraph() {
+  const H = 32, x = l => 18 + l * 26, y = r => r * H + H / 2;
+  let svg = '';
+  commits.forEach(([lane,, , parents], r) => parents.forEach(p => {
+    const to = commits[p][0], color = `var(--l${Math.max(lane, to)})`;
+    const d = lane === to ? `M${x(lane)} ${y(r)}V${y(p)}`
+      : to > lane ? `M${x(lane)} ${y(r)}C${x(lane)} ${y(r) + H * .6} ${x(to)} ${y(r) + H * .4} ${x(to)} ${y(r + 1)}V${y(p)}`
+      : `M${x(lane)} ${y(r)}V${y(p - 1)}C${x(lane)} ${y(p) - H * .4} ${x(to)} ${y(p) - H * .6} ${x(to)} ${y(p)}`;
+    svg += `<path d="${d}" fill="none" stroke="${color}" stroke-width="2"/>`;
+  }));
+  commits.forEach(([lane], r) => svg += avatar(r, x(lane), y(r), 11, `var(--l${lane})`));
+  $('graph').innerHTML = commits.map(([, s, t,, refs = []], r) =>
+    `<button class="commit" data-row="${r}" aria-selected="${r === selected}">${refs.map(n =>
+      n[0] === '*' ? `<span class="ref cur">${n.slice(1)}</span>` : `<span class="ref">${n}</span>`).join('')}<span class="s">${s}</span><time>${t}</time></button>`).join('') +
+    `<svg width="90" height="${commits.length * H}" aria-hidden="true">${svg}</svg>`;
+  const c = commits[selected];
+  $('detail').innerHTML = `<h2>${c[1]}</h2><div class="who"><svg width="36" height="36" aria-hidden="true">${avatar(selected, 18, 18, 16, "var(--line)")}</svg><span>${people[authors[selected]][0]}, ${c[2]}<br><code>3f9a1c${selected.toString(16)}</code> <button>Copy id</button></span></div>
+    <div>Changed&ensp;<code>src/cart.ts</code></div><div>New&ensp;<code>src/cart.css</code></div>`;
+}
+
+function updateCommit() {
+  const n = document.querySelectorAll('#changes input:checked').length;
+  $('commit').textContent = `Commit ${n} ${n === 1 ? 'file' : 'files'} to feature/cart`;
+  $('commit').disabled = !n || !$('message').value.trim() || !$('warn').hidden;
+}
+
+function show(state) {
+  const isChanges = ['changes', 'hook', 'conflict'].includes(state), isFile = state === 'file';
+  $('file').hidden = !isFile;
+  $('views').hidden = isFile;
+  $('history').hidden = $('detail').hidden = isChanges || isFile;
+  $('offer').hidden = isChanges || isFile || pictures !== null;
+  $('changes').hidden = $('compose').hidden = !isChanges;
+  $('menu').hidden = state !== 'menu';
+  $('hook').hidden = state !== 'hook';
+  $('warn').hidden = state !== 'conflict';
+  document.querySelectorAll('.git')[1].disabled = state === 'conflict';
+  document.querySelectorAll('.states [data-state]').forEach(b => b.setAttribute('aria-pressed', b.dataset.state === state));
+  document.querySelectorAll('#views button').forEach(b => b.setAttribute('aria-selected', (b.dataset.state === 'changes') === isChanges));
+  document.querySelectorAll('[data-file]').forEach(b => b.setAttribute('aria-selected', isFile && b.dataset.file === 'README.md'));
+  $('status').textContent = isFile ? '6 items     1 item selected' : '6 items';
+  updateCommit();
+  if (state === 'hook') document.querySelector('#hook .primary').focus();
+}
+
+document.addEventListener('click', e => {
+  const state = e.target.closest('[data-state]'), row = e.target.closest('[data-row]'), file = e.target.closest('[data-file]');
+  if (state) show(state.dataset.state);
+  else if (row) { selected = +row.dataset.row; drawGraph(); }
+  else if (file) show(file.dataset.file === 'README.md' ? 'file' : 'history');
+});
+function setPictures(value) {
+  pictures = value;
+  document.querySelector('#pictures small').textContent = value === 'on' ? 'on' : 'off';
+  drawGraph();
+}
+document.querySelectorAll('[data-pictures]').forEach(b => b.onclick = () => { setPictures(b.dataset.pictures); show('history'); });
+$('pictures').onclick = () => { setPictures(pictures === 'on' ? 'off' : 'on'); show('menu'); };
+$('width').onclick = () => document.querySelector('.app').classList.toggle('narrow');
+$('branch').onclick = () => show($('menu').hidden ? 'menu' : 'history');
+$('theme').onclick = () => { const d = document.documentElement.dataset; d.theme = d.theme === 'dark' ? 'light' : 'dark'; };
+$('compose').onsubmit = e => { e.preventDefault(); show('hook'); };
+$('compose').oninput = $('changes').onchange = updateCommit;
+const params = new URLSearchParams(location.search);
+setPictures(params.get('pictures'));
+if (params.has('narrow')) $('width').click();
+if (params.get('theme') === 'dark') document.documentElement.dataset.theme = 'dark';
+show(params.get('state') || 'history');
+</script>
+</body>
+</html>

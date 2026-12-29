@@ -41,6 +41,12 @@ public sealed partial class Palette
     public IBrush Accent { get; private set; } = Brushes.Blue;
     public IBrush Error { get; private set; } = Brushes.Red;
 
+    /// <summary>Text on <see cref="Accent"/>.</summary>
+    public IBrush AccentText { get; private set; } = Brushes.White;
+
+    /// <summary>Lines of a commit graph. They repeat if there are more lanes.</summary>
+    public IReadOnlyList<IBrush> Lanes { get; private set; } = [Brushes.Blue];
+
     /// <summary>In contrast themes, states are shown with borders because colors are not enough.</summary>
     public bool IsContrast { get; private set; }
 
@@ -91,6 +97,8 @@ public sealed partial class Palette
         SelectedText = Text;
         Accent = new ImmutableSolidColorBrush(accent);
         Error = Brush(0xFFC42B1C);
+        Lanes = [Brush(0xFF0067C0), Brush(0xFFB14A00), Brush(0xFF287A3C), Brush(0xFF8A3FB0)];
+        AccentText = TextOn(accent);
     }
 
     private void ApplyDark(Color accent)
@@ -109,6 +117,8 @@ public sealed partial class Palette
         SelectedText = Text;
         Accent = new ImmutableSolidColorBrush(accent);
         Error = Brush(0xFFFF99A4);
+        Lanes = [Brush(0xFF4CC2FF), Brush(0xFFFFB067), Brush(0xFF7FD694), Brush(0xFFD9A2F5)];
+        AccentText = TextOn(accent);
     }
 
     private void ApplyContrast()
@@ -119,7 +129,8 @@ public sealed partial class Palette
         DisabledText = System(grayText);
         Hover = Pressed = Brushes.Transparent;
         Selected = Accent = System(highlight);
-        SelectedText = System(highlightText);
+        SelectedText = AccentText = System(highlightText);
+        Lanes = [Text];
         Error = Text;
     }
 
@@ -139,7 +150,16 @@ public sealed partial class Palette
         Set(nameof(Selected), Selected);
         Set(nameof(SelectedText), SelectedText);
         Set(nameof(Accent), Accent);
+        Set(nameof(AccentText), AccentText);
         Set(nameof(Error), Error);
+    }
+
+    /// <summary>The user can choose any accent color, so the better one of black and white is used.</summary>
+    private static IImmutableSolidColorBrush TextOn(Color color)
+    {
+        static double Linear(byte c) => c <= 10 ? c / 3294.6 : Math.Pow((c / 255.0 + 0.055) / 1.055, 2.4);
+        var luminance = 0.2126 * Linear(color.R) + 0.7152 * Linear(color.G) + 0.0722 * Linear(color.B);
+        return luminance > 0.179 ? Brushes.Black : Brushes.White;
     }
 
     private static bool IsDark(IBrush brush) =>

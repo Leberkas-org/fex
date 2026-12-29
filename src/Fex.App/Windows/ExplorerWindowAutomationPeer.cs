@@ -1,11 +1,12 @@
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Fex.App.Files;
+using Fex.App.Git;
 
 namespace Fex.App.Windows;
 
 /// <summary>
-/// Tells screen readers about the focused item of the file list. The items are drawn and not controls of their own, so
+/// Tells screen readers about the focused item of the file list or the history. The items are drawn and not controls of their own, so
 /// Avalonia would only report the list as a whole, and moving through it would stay silent.
 /// </summary>
 internal sealed class ExplorerWindowAutomationPeer : WindowAutomationPeer, IRootProvider
@@ -21,6 +22,11 @@ internal sealed class ExplorerWindowAutomationPeer : WindowAutomationPeer, IRoot
             if (owner.List.IsFocused)
                 _focusChanged?.Invoke(this, EventArgs.Empty);
         };
+        ((HistoryAutomationPeer)CreatePeerForElement(owner.RepositoryPane.History)).SelectedCommitChanged += () =>
+        {
+            if (owner.RepositoryPane.History.IsFocused)
+                _focusChanged?.Invoke(this, EventArgs.Empty);
+        };
     }
 
     event EventHandler? IRootProvider.FocusChanged
@@ -30,5 +36,10 @@ internal sealed class ExplorerWindowAutomationPeer : WindowAutomationPeer, IRoot
     }
 
     AutomationPeer? IRootProvider.GetFocus() =>
-        GetFocus() is var focus && focus is FileListAutomationPeer { FocusedItem: { } item } ? item : focus;
+        GetFocus() switch
+        {
+            FileListAutomationPeer { FocusedItem: { } item } => item,
+            HistoryAutomationPeer { SelectedCommit: { } commit } => commit,
+            var focus => focus,
+        };
 }

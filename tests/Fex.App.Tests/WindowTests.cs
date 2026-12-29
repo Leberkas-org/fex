@@ -27,6 +27,12 @@ public sealed class WindowTests : IDisposable
         window.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == name);
 
     [AvaloniaFact]
+    public async Task Windows_have_the_app_icon()
+    {
+        Assert.NotNull((await _shell.Open()).Icon);
+    }
+
+    [AvaloniaFact]
     public async Task Open_windows_follow_the_theme()
     {
         var window = await _shell.Open();

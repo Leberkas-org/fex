@@ -5,6 +5,7 @@ using Fex.App.Files;
 using Fex.App.Services;
 using Fex.App.Tabs;
 using Fex.Core.Folders;
+using Fex.Core.Git;
 using Fex.Core.Locations;
 using Fex.Core.Operations;
 using Fex.Core.Shell;
@@ -153,7 +154,17 @@ public sealed class FileCommands(AppServices services, ExplorerWindow window, Fi
 
     public async Task Paste()
     {
-        if (Tab is not { } tab || Folder is not { } folder || services.Shell.Clipboard.Get() is not { Paths.Count: > 0 } files)
+        if (Tab is not { } tab)
+            return;
+        if (services.Shell.Clipboard.Get() is not { Paths.Count: > 0 } files)
+        {
+            // The address of a repository is the only text that means something here.
+            if (window.Clipboard is { } clipboard && GitAddress.TryParse(await clipboard.TryGetTextAsync(), out var address))
+                await window.Git.Use(address);
+            return;
+        }
+
+        if (Folder is not { } folder)
             return;
         var result = await Transfer(tab, files.Paths, folder, files.IsCut);
 

@@ -1,7 +1,10 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Fex.App.Files;
+using Fex.App.Git;
 using Fex.App.Tabs;
 using Fex.App.Windows;
 using Fex.Core.Folders;
@@ -16,6 +19,10 @@ public sealed class FileCommandBar : Border
     private readonly ExplorerWindow _window;
     private readonly SettingsStore _settings;
     private readonly Button _new, _cut, _copy, _paste, _rename, _delete;
+    private readonly TextBlock _branchName = new() { FontSize = 12, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 180 };
+    private readonly TextBlock _branchCounts = new() { FontSize = 12 };
+    private readonly StackPanel _git;
+    private readonly List<TextBlock> _gitTexts = [], _otherTexts = [];
 
     public FileCommandBar(ExplorerWindow window, SettingsStore settings)
     {
@@ -35,6 +42,20 @@ public sealed class FileCommandBar : Border
         var sort = Menu("\uE8CB", "Sort", SortItems);
         var view = Menu("\uE8A9", "View", ViewItems);
         var preview = Command("\uE8A1", "Preview pane (Alt+P)", AppCommand.TogglePreview, "Preview");
+        _otherTexts.AddRange(new[] { _new, sort, view, preview }.Select(TextOf));
+
+        Branch = Ui.FlatButton(new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 7,
+            Children = { _branchName, _branchCounts.Themed(TextBlock.ForegroundProperty, "SecondaryText"), Ui.Glyph("\uE70D", 8) },
+        }, ShowBranchMenu);
+        Branch.Padding = new Thickness(10, 0);
+        Branch.Height = 32;
+        Fetch = GitButton("\uE895", "Fetch", () => _window.Git.Fetch());
+        Pull = GitButton("\uE896", "Pull", () => _window.Git.Pull());
+        Push = GitButton("\uE898", "Push", () => _window.Git.Push());
+        _gitTexts.AddRange(new[] { Fetch, Pull, Push }.Select(TextOf));
+        _git = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, IsVisible = false, Children = { Separator(), Branch, Fetch, Pull, Push } };
         DockPanel.SetDock(preview, Dock.Right);
 
         Child = new DockPanel
@@ -47,14 +68,106 @@ public sealed class FileCommandBar : Border
                     Orientation = Orientation.Horizontal,
                     Spacing = 4,
                     VerticalAlignment = VerticalAlignment.Center,
-                    Children = { _new, Separator(), _cut, _copy, _paste, _rename, _delete, Separator(), sort, view },
+                    Children = { _new, Separator(), _cut, _copy, _paste, _rename, _delete, Separator(), sort, view, _git },
                 },
             },
         };
     }
 
+    internal Button Branch { get; }
+
+    internal Button Fetch { get; }
+
+    internal Button Pull { get; }
+
+    internal Button Push { get; }
+
+    internal bool HasGit => _git.IsVisible;
+
+    /// <summary>The menu while it is open.</summary>
+    internal BranchMenu? OpenMenu { get; private set; }
+
+    private Button GitButton(string glyph, string name, Func<Task> run)
+    {
+        var button = Ui.IconButton(glyph, name, () => _ = run());
+        AddText(button, glyph, name);
+        return button;
+    }
+
+    private static TextBlock TextOf(Button button) => (TextBlock)((StackPanel)button.Content!).Children[1];
+
+    /// <summary>Without enough space, the icons have to do.</summary>
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+        UpdateTexts();
+    }
+
+    private void UpdateTexts()
+    {
+        foreach (var text in _gitTexts)
+            text.IsVisible = Bounds.Width >= 1000;
+        foreach (var text in _otherTexts)
+            text.IsVisible = !HasGit || Bounds.Width >= 800;
+        _branchName.MaxWidth = Bounds.Width >= 1000 ? 180 : 110;
+    }
+
+    private void UpdateGit()
+    {
+        var state = _window.Repository.State;
+        if (_git.IsVisible != state is not null)
+        {
+            _git.IsVisible = state is not null;
+            UpdateTexts();
+        }
+
+        if (state is null)
+            return;
+        var git = _window.Git;
+        (Fetch.IsEnabled, Pull.IsEnabled, Push.IsEnabled) = (git.CanFetch, git.CanPull, git.CanPush);
+        string name;
+        if (state.Head is not { } head || state.Refusal is not null)
+        {
+            (_branchName.Text, _branchCounts.Text, name) = ("Git", "refused", "Git does not open this repository");
+        }
+        else
+        {
+            _branchName.Text = head.Name;
+            _branchCounts.Text = head.Branch is null
+                ? "no branch"
+                : string.Join(' ', new[] { head.Ahead > 0 ? $"\u2191{head.Ahead}" : "", head.Behind > 0 ? $"\u2193{head.Behind}" : "" }.Where(t => t.Length > 0));
+            name = head.Branch is null
+                ? $"Commit {head.Name}, no branch"
+                : $"Branch {head.Branch}" + (head.Ahead > 0 ? $", {head.Ahead} ahead" : "") + (head.Behind > 0 ? $", {head.Behind} behind" : "");
+        }
+
+        _branchCounts.IsVisible = _branchCounts.Text.Length > 0;
+        AutomationProperties.SetName(Branch, name);
+        ToolTip.SetTip(Branch, name);
+    }
+
+    private void ShowBranchMenu()
+    {
+        if (_window.Repository.State is not { } state)
+            return;
+        if (state.Refusal is { } refusal)
+        {
+            _window.Tabs.Active?.ShowError(refusal);
+            return;
+        }
+
+        var menu = new BranchMenu(state, _window.Git, _settings);
+        var flyout = new Flyout { Placement = PlacementMode.BottomEdgeAlignedLeft, Content = menu };
+        menu.Finished += flyout.Hide;
+        flyout.Opened += (_, _) => menu.Filter.Focus();
+        flyout.Closed += (_, _) => OpenMenu = null;
+        OpenMenu = menu;
+        flyout.ShowAt(Branch);
+    }
+
     public void Update(TabViewModel tab, FileCommands files)
     {
+        UpdateGit();
         _new.IsEnabled = _paste.IsEnabled = files.CanPaste;
         _copy.IsEnabled = tab.Selection.Count > 0;
         _cut.IsEnabled = _rename.IsEnabled = _delete.IsEnabled = files.CanChangeSelected;

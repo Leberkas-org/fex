@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Fex.App.Services;
 using Fex.App.Tabs;
 using Fex.Core.Folders;
+using Fex.Core.Git;
 using Fex.Core.Locations;
 
 namespace Fex.App.Panes;
@@ -21,6 +22,7 @@ public sealed class AddressBar : Border
     private readonly Border _progress;
     private TabViewModel? _tab;
     private Location? _shown;
+    private bool _hasOpened;
 
     public AddressBar(AppServices services)
     {
@@ -60,6 +62,9 @@ public sealed class AddressBar : Border
         }
     }
 
+    /// <summary>The user has entered the address of a repository instead of a folder.</summary>
+    public event Action<GitAddress>? RepositoryEntered;
+
     internal TextBox Editor => _editor;
 
     internal SegmentsPanel Segments => _segments;
@@ -90,7 +95,9 @@ public sealed class AddressBar : Border
         }
         else if (e.Key == Key.Enter)
         {
-            if (LocationParser.TryParse(_editor.Text, out var location, out var error))
+            if (GitAddress.TryParse(_editor.Text, out var address))
+                RepositoryEntered?.Invoke(address);
+            else if (LocationParser.TryParse(_editor.Text, out var location, out var error))
                 _tab?.Navigate(location);
             else
                 _tab?.ShowError(error);
@@ -122,12 +129,13 @@ public sealed class AddressBar : Border
         // Quick loads should not make the bar flicker.
         _progress.IsVisible = _tab?.Pending is not null;
         var location = _tab?.Pending ?? _tab?.Location;
-        if (location is null || location.Equals(_shown))
+        var hasOpened = _tab?.HasOpened == true;
+        if (location is null || location.Equals(_shown) && hasOpened == _hasOpened)
             return;
-        _shown = location;
+        (_shown, _hasOpened) = (location, hasOpened);
 
         _segments.Children.Clear();
-        _segments.Children.Add(new ItemIcon(_services.Images, IconItem(location)) { Margin = new Thickness(10, 0, 4, 0) });
+        _segments.Children.Add(new ItemIcon(_services.Images, IconItem(location, hasOpened)) { Margin = new Thickness(10, 0, 4, 0) });
         foreach (var segment in location.Segments())
         {
             var button = Ui.FlatButton(new TextBlock { Text = segment.DisplayName }, () => _tab?.Navigate(segment));
@@ -146,8 +154,12 @@ public sealed class AddressBar : Border
         }
     }
 
-    internal static FolderItem IconItem(Location location) => location switch
+    /// <param name="mayTouch">
+    /// False to use the usual icon of folders. Asking for the real one can wake a disk or wait for a network share.
+    /// </param>
+    internal static FolderItem IconItem(Location location, bool mayTouch = true) => location switch
     {
+        FolderLocation when !mayTouch => new FolderItem("", Environment.SystemDirectory, FileAttributes.Directory, 0, DateTime.UnixEpoch),
         FolderLocation folder => FolderItem.ForFolder(folder),
         // Windows' own icons for these pages, by the identifiers of the matching shell folders.
         ThisPcLocation => new FolderItem("This PC", "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}", FileAttributes.Directory, 0, default),

@@ -48,6 +48,9 @@ internal sealed class TabActor : ReceiveActor
     private int _generation;
     private Navigation? _pending;
 
+    /// <summary>Where the tab stays while nothing could be opened yet. Null if it shows This PC in that case.</summary>
+    private readonly Location? _kept;
+
     // The location being shown. The loader's generation differs from the watcher's after a re-read.
     private Location? _current;
     private int _watchGeneration;
@@ -65,10 +68,11 @@ internal sealed class TabActor : ReceiveActor
     private bool _arrangeAgain;
     private ImmutableDictionary<string, string> _renamed = NoRenames;
 
-    public TabActor(Location start, bool showHidden, TabServices services, Action<TabEvent> publish)
+    public TabActor(Location start, bool showHidden, TabServices services, Action<TabEvent> publish, bool keepLocation)
     {
         _services = services;
         _publish = publish;
+        _kept = keepLocation ? start : null;
         _arrangement = Arrangement.Default with { ShowHidden = showHidden };
 
         Receive<TabCommand.Navigate>(m => Navigate(m.Target, m.Leaving, TabViewState.Empty));
@@ -76,8 +80,8 @@ internal sealed class TabActor : ReceiveActor
         Receive<TabCommand.GoForward>(m => Travel(_forward, Step.Forward, m.Leaving));
         Receive<TabCommand.GoUp>(m =>
         {
-            if (_current?.Parent is { } parent)
-                Navigate(parent, m.Leaving, TabViewState.Select(_current.DisplayName));
+            if ((_current ?? _kept) is { Parent: { } parent } left)
+                Navigate(parent, m.Leaving, TabViewState.Select(left.DisplayName));
         });
         Receive<TabCommand.Refresh>(_ => Reread());
         Receive<TabCommand.Cancel>(_ => Cancel());
@@ -165,7 +169,7 @@ internal sealed class TabActor : ReceiveActor
         {
             StopPending();
             if (_current is null)
-                Start(Location.ThisPc, Step.Open, TabViewState.Empty, TabViewState.Empty);
+                StartWithout($"Opening '{_kept}' was cancelled.");
         }
         else if (_loader is not null)
         {
@@ -307,15 +311,29 @@ internal sealed class TabActor : ReceiveActor
         StopPending();
         _publish(new TabEvent.Failed(target, error.Message));
         if (_current is null)
+            StartWithout(target.Equals(_kept) ? null : $"'{_kept}' is not open.");
+        PublishActivity();
+    }
+
+    /// <summary>Nothing could be opened yet: shows This PC, or waits at the kept location until the user tries again.</summary>
+    /// <param name="reason">Why the kept location is not open, if that has not been published yet.</param>
+    private void StartWithout(string? reason)
+    {
+        if (_kept is null)
             Start(Location.ThisPc, Step.Open, TabViewState.Empty, TabViewState.Empty);
-        else
-            PublishActivity();
+        else if (reason is not null)
+            _publish(new TabEvent.Failed(_kept, reason));
     }
 
     private void Reread()
     {
         if (_current is null)
+        {
+            if (_kept is not null && _pending is null)
+                Start(_kept, Step.Open, TabViewState.Empty, TabViewState.Empty);
             return;
+        }
+
         if (_loader is not null && _reread is not null)
         {
             // Restarting on every change would never finish while a program keeps writing files.

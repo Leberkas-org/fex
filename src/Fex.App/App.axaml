@@ -4,6 +4,10 @@
   <Application.Styles>
     <FluentTheme DensityStyle="Compact" />
 
+    <Style Selector="Window">
+      <Setter Property="Icon" Value="/Assets/fex.ico" />
+    </Style>
+
     <Style Selector="Button.flat">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
@@ -25,6 +29,51 @@
     <Style Selector="Button.close:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="#C42B1C" />
       <Setter Property="Foreground" Value="White" />
+    </Style>
+
+    <Style Selector="Button.primary">
+      <Setter Property="Background" Value="{DynamicResource FexAccent}" />
+      <Setter Property="Foreground" Value="{DynamicResource FexAccentText}" />
+    </Style>
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource FexAccent}" />
+      <Setter Property="Foreground" Value="{DynamicResource FexAccentText}" />
+      <Setter Property="Opacity" Value="0.9" />
+    </Style>
+
+    <Style Selector="ToggleButton.view">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0,0,0,2" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Padding" Value="12,9" />
+      <Setter Property="Foreground" Value="{DynamicResource FexText}" />
+    </Style>
+    <Style Selector="ToggleButton.view:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource FexHover}" />
+      <Setter Property="Foreground" Value="{DynamicResource FexText}" />
+    </Style>
+    <Style Selector="ToggleButton.view:checked">
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="ToggleButton.view:checked /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{DynamicResource FexAccent}" />
+      <Setter Property="Foreground" Value="{DynamicResource FexText}" />
+    </Style>
+
+    <Style Selector="ListBox.rows">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="ListBox.rows ListBoxItem">
+      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="MinHeight" Value="30" />
+    </Style>
+    <Style Selector="ListBox.rows ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource FexSelected}" />
+      <Setter Property="Foreground" Value="{DynamicResource FexSelectedText}" />
     </Style>
 
     <Style Selector="TextBox.plain">

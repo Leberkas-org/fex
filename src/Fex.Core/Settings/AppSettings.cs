@@ -25,6 +25,13 @@ public sealed record FolderView(FolderViewMode Mode, SortColumn SortColumn, bool
 
 public sealed record ColumnWidth(SortColumn Column, double Width);
 
+/// <summary>The two views of a repository.</summary>
+public enum RepositoryView
+{
+    History,
+    Changes,
+}
+
 public sealed record AppSettings
 {
     public double WindowWidth { get; init; } = 1100;
@@ -35,6 +42,13 @@ public sealed record AppSettings
     public bool ShowPreviewPane { get; init; }
     public bool ShowHiddenItems { get; init; }
     public bool ShowExtensions { get; init; } = true;
+    public RepositoryView RepositoryView { get; init; }
+
+    /// <summary>Whether pictures may be requested from Gravatar. Null until the user has decided.</summary>
+    public bool? ProfilePictures { get; init; }
+
+    /// <summary>Roots of the repositories whose hooks the user always allows.</summary>
+    public IReadOnlyList<string> HookRepositories { get; init; } = [];
 
     /// <summary>Paths of the Quick access folders. Null until the app has started once.</summary>
     public IReadOnlyList<string>? Pins { get; init; }
@@ -51,4 +65,5 @@ public sealed record SavedView(string Address, FolderView View);
 [JsonSourceGenerationOptions(WriteIndented = true, UseStringEnumConverter = true)]
 [JsonSerializable(typeof(AppSettings))]
 [JsonSerializable(typeof(FolderViews))]
+[JsonSerializable(typeof(SavedSession))]
 internal sealed partial class SettingsJson : JsonSerializerContext;

@@ -4,7 +4,6 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Fex.App.Services;
-using Fex.Core.Locations;
 using Fex.Core.Settings;
 using Fex.Windows;
 
@@ -30,11 +29,24 @@ public sealed partial class App : Application
         _services = new AppServices(
             ShellServices.ForWindows(),
             new SettingsStore(folder, KnownFolders.ForQuickAccess),
+            folder,
             action => Dispatcher.UIThread.Post(action));
 
         desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         _services.Windows.PointerPosition = PointerPosition.Get;
-        _services.Windows.LastClosed += () => desktop.Shutdown();
+        var isEnding = false;
+        _services.Windows.LastClosed += () =>
+        {
+            if (!isEnding)
+                desktop.Shutdown();
+        };
+
+        // Comes before the first window closes when the user signs out or shuts Windows down.
+        desktop.ShutdownRequested += (_, _) =>
+        {
+            isEnding = true;
+            _services.Session.Freeze();
+        };
         desktop.Exit += (_, _) => _services.Dispose();
 
         Open(desktop.Args ?? []);
@@ -47,15 +59,6 @@ public sealed partial class App : Application
     /// <summary>Opens a window for a start of the app, whether it is the first one or not.</summary>
     private void Open(IReadOnlyList<string> arguments)
     {
-        if (_services is not { } services)
-            return;
-        Location location = Location.ThisPc;
-        string? error = null;
-        if (arguments.Count > 0 && LocationParser.TryParse(arguments[0], out var given, out error))
-            location = given;
-        var window = services.Windows.Open(location);
-        if (error is not null)
-            window.Tabs.Active?.ShowError(error);
-        window.Activate();
+        _services?.Windows.Launch(arguments).Activate();
     }
 }

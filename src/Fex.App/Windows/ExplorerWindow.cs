@@ -7,11 +7,15 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Fex.App.Files;
+using Fex.App.Git;
 using Fex.App.Panes;
 using Fex.App.Services;
 using Fex.App.Tabs;
 using Fex.Core.Folders;
+using Fex.Core.Git;
 using Fex.Core.Locations;
 using Fex.Core.Settings;
 using Fex.Core.Shell;
@@ -36,6 +40,8 @@ public sealed class ExplorerWindow : Window
     private readonly TextBlock _status = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _error = new() { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     private readonly Border _errorBar;
+    private readonly ActivityBar _activity;
+    private readonly Panel _side;
     private readonly Button _back, _forward, _up, _refresh;
     private readonly Grid _body;
     private readonly Control _titleBar;
@@ -45,6 +51,7 @@ public sealed class ExplorerWindow : Window
     private long _dropTabSince;
     private (IDataTransfer Data, IReadOnlyList<FolderLocation> Folders)? _draggedFolders;
     private WindowState _beforeFullScreen;
+    private bool _placementChanging;
 
     public ExplorerWindow(AppServices services)
     {
@@ -57,6 +64,9 @@ public sealed class ExplorerWindow : Window
         MinHeight = 320;
         if (settings.IsMaximized)
             WindowState = WindowState.Maximized;
+        Placement = new WindowPlacement(0, 0, Width, Height, settings.IsMaximized);
+        PositionChanged += (_, _) => UpdatePlacement();
+        SizeChanged += (_, _) => UpdatePlacement();
         ExtendClientAreaToDecorationsHint = true;
         ExtendClientAreaTitleBarHeightHint = TabStrip.StripHeight;
         WindowDecorations = WindowDecorations.BorderOnly;
@@ -71,8 +81,15 @@ public sealed class ExplorerWindow : Window
         _address = new AddressBar(services);
         _address.Finished += FocusList;
         _navigation = new NavigationPane(services);
+        Repository = new RepositoryModel(services.Repositories, services.Settings, services.Post);
+        Git = new RepositoryCommands(services, this, Repository);
+        _address.RepositoryEntered += address => _ = Git.Use(address);
         _commands = new FileCommandBar(this, services.Settings);
+        _activity = new ActivityBar(Repository, services.Clones);
         Preview = new PreviewPane(services.Previews, services.Post);
+        RepositoryPane = new RepositoryPane(Repository, Git, services) { IsVisible = false };
+        RepositoryPane.Changes.OpenRequested += Reveal;
+        _side = new Panel { Children = { Preview, RepositoryPane } };
 
         _back = Ui.IconButton("\uE72B", "Back (Alt+Left)", () => Execute(AppCommand.Back));
         _forward = Ui.IconButton("\uE72A", "Forward (Alt+Right)", () => Execute(AppCommand.Forward));
@@ -88,6 +105,7 @@ public sealed class ExplorerWindow : Window
         Tabs.ActiveChanged += ShowActiveTab;
         Tabs.Changed += UpdateTitle;
         services.Settings.Changed += OnSettingsChanged;
+        Repository.Changed += UpdateSelection;
         ConnectList();
 
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
@@ -122,6 +140,21 @@ public sealed class ExplorerWindow : Window
     internal string? ErrorText => _errorBar.IsVisible ? _error.Text : null;
 
     internal PreviewPane Preview { get; }
+
+    internal RepositoryModel Repository { get; }
+
+    public RepositoryCommands Git { get; }
+
+    internal RepositoryPane RepositoryPane { get; }
+
+    internal FileCommandBar CommandBar => _commands;
+
+    internal ActivityBar Activity => _activity;
+
+    /// <summary>Where the window is or returns to. Kept while it is closing.</summary>
+    public WindowPlacement Placement { get; private set; }
+
+    public event Action? PlacementChanged;
 
     public nint Handle => TryGetPlatformHandle()?.Handle ?? 0;
 
@@ -210,7 +243,16 @@ public sealed class ExplorerWindow : Window
             IsVisible = false,
             MinHeight = 36,
             BorderThickness = new Thickness(0, 0, 0, 1),
-            Child = new DockPanel { Children = { close, icon, _error } },
+            Child = new DockPanel
+            {
+                Children =
+                {
+                    close, icon,
+
+                    // Git can have a lot to say.
+                    new ScrollViewer { Content = _error, MaxHeight = 160, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(0, 6) },
+                },
+            },
         }.Themed(BackgroundProperty, "Bar").Themed(BorderBrushProperty, "Line");
     }
 
@@ -228,7 +270,7 @@ public sealed class ExplorerWindow : Window
             ],
         }.Themed(BackgroundProperty, "Content");
 
-        Control[] parts = [_navigation, Splitter(), _files, Splitter(), Preview];
+        Control[] parts = [_navigation, Splitter(), _files, Splitter(), _side];
         for (var i = 0; i < parts.Length; i++)
         {
             Grid.SetColumn(parts[i], i);
@@ -264,12 +306,13 @@ public sealed class ExplorerWindow : Window
         }.Themed(BackgroundProperty, "Bar").Themed(BorderBrushProperty, "Line");
         AutomationProperties.SetLiveSetting(_status, AutomationLiveSetting.Polite);
 
-        var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,*,Auto") };
+        var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto,*,Auto") };
         Control[] rows =
         [
             _titleBar,
             new Border { Child = row }.Themed(BackgroundProperty, "Bar"),
             _commands,
+            _activity,
             _errorBar,
             _body,
             statusBar,
@@ -317,7 +360,10 @@ public sealed class ExplorerWindow : Window
         _shown = Tabs.Active;
         _files.Tab = _address.Tab = _navigation.Tab = null;
         if (_shown is null)
+        {
+            Repository.Follow(null);
             return;
+        }
 
         _files.Tab = _address.Tab = _navigation.Tab = _shown;
         _filter.Text = _shown.Filter;
@@ -352,6 +398,7 @@ public sealed class ExplorerWindow : Window
             _filter.Text = tab.Filter;
         _filter.PlaceholderText = $"Filter {tab.Location.DisplayName}";
         UpdateTitle();
+        Repository.Follow(tab);
         UpdateSelection();
     }
 
@@ -365,8 +412,14 @@ public sealed class ExplorerWindow : Window
         _status.Text = StatusText(tab.Items.Count, selected, tab.Pending);
         _commands.Update(tab, Files);
 
-        // A hidden pane creates no previews.
-        Preview.Show(_services.Settings.Current.ShowPreviewPane && selected is [{ IsFolder: false } file] ? file : null);
+        // A hidden pane creates no previews and reads no history.
+        var isShown = _services.Settings.Current.ShowPreviewPane;
+        var file = isShown && selected is [{ IsFolder: false } only] ? only : null;
+        var isRepository = isShown && file is null && Repository.State is not null;
+        Preview.Show(file);
+        Preview.IsVisible = isShown && !isRepository;
+        RepositoryPane.IsVisible = isRepository;
+        Repository.SetVisible(isShown && file is null);
     }
 
     internal static string StatusText(int count, IReadOnlyList<FolderItem> selected, Location? pending)
@@ -387,6 +440,7 @@ public sealed class ExplorerWindow : Window
     private void OnSettingsChanged()
     {
         UpdatePreviewVisibility();
+        Repository.OnSettingsChanged();
         UpdateSelection();
         List.InvalidateVisual();
     }
@@ -395,9 +449,9 @@ public sealed class ExplorerWindow : Window
     {
         var settings = _services.Settings.Current;
         var column = _body.ColumnDefinitions[4];
-        if (Preview.IsVisible == settings.ShowPreviewPane && column.MinWidth > 0 == settings.ShowPreviewPane)
+        if (_side.IsVisible == settings.ShowPreviewPane && column.MinWidth > 0 == settings.ShowPreviewPane)
             return;
-        Preview.IsVisible = _body.Children[3].IsVisible = settings.ShowPreviewPane;
+        _side.IsVisible = _body.Children[3].IsVisible = settings.ShowPreviewPane;
         column.MinWidth = settings.ShowPreviewPane ? 160 : 0;
         column.Width = new GridLength(settings.ShowPreviewPane ? settings.PreviewPaneWidth : 0);
     }
@@ -443,7 +497,10 @@ public sealed class ExplorerWindow : Window
             case AppCommand.Forward: tab.GoForward(); break;
             case AppCommand.Up: tab.GoUp(); break;
             case AppCommand.Open: Files.Open(); break;
-            case AppCommand.Refresh: tab.Refresh(); break;
+            case AppCommand.Refresh:
+                tab.Refresh();
+                Repository.Refresh();
+                break;
             case AppCommand.EditAddress: _address.BeginEdit(); break;
             case AppCommand.Filter:
                 _filter.Focus();
@@ -475,7 +532,10 @@ public sealed class ExplorerWindow : Window
         }
 
         var focused = FocusManager?.GetFocusedElement();
-        var shortcut = Shortcuts.Find(e.Key, e.KeyModifiers, focused is TextBox or SelectableTextBlock);
+
+        // Keys for files, such as Delete, must not reach files while the user is somewhere else.
+        var isElsewhere = focused is TextBox or SelectableTextBlock || focused is Visual visual && RepositoryPane.IsVisualAncestorOf(visual);
+        var shortcut = Shortcuts.Find(e.Key, e.KeyModifiers, isElsewhere);
         if (shortcut is null)
             return;
 
@@ -549,6 +609,50 @@ public sealed class ExplorerWindow : Window
     /// <summary>Asks a question with two answers. Closing the dialog counts as the second one.</summary>
     internal Task<bool> Ask(string title, string question, string yes, string no) =>
         new MessageWindow(title, question, yes, no).ShowDialog<bool>(this);
+
+    /// <summary>Asks a question with several answers. The result is the index of the answer, or -1.</summary>
+    internal Task<int> AskForChoice(string question, IReadOnlyList<string> explanation, IReadOnlyList<string> answers) =>
+        new ChoiceWindow(question, explanation, answers).ShowDialog<int>(this);
+
+    /// <summary>Asks for a line of text. The result is null if the user cancels.</summary>
+    internal Task<string?> AskForText(string title, string label, string yes) => new InputWindow(title, label, yes).ShowDialog<string?>(this);
+
+    /// <summary>Shows a changed file in its folder. The folder of a deleted file may be gone as well.</summary>
+    private void Reveal(GitChange change)
+    {
+        if (_shown is not { } tab || Repository.State is not { } state)
+            return;
+        var path = Path.Combine(state.Root, change.Path.Replace('/', '\\'));
+        var folder = Path.GetDirectoryName(path)!;
+        while (!Directory.Exists(folder) && Path.GetDirectoryName(folder) is { } parent && folder.Length > state.Root.Length)
+            folder = parent;
+        if (LocationParser.FromPath(folder) is not FolderLocation target)
+            return;
+        var name = Path.GetFileName(path);
+        if (tab.Location.Equals(target))
+        {
+            Select();
+            return;
+        }
+
+        tab.StateChanged += OnNavigated;
+        tab.Navigate(target);
+
+        void OnNavigated()
+        {
+            if (tab.Pending is not null)
+                return;
+            tab.StateChanged -= OnNavigated;
+            if (tab.Location.Equals(target))
+                Select();
+        }
+
+        void Select()
+        {
+            tab.SetFilter("");
+            tab.Selection.SelectWhenPresent([name]);
+        }
+    }
 
     // Dragging files
 
@@ -723,10 +827,47 @@ public sealed class ExplorerWindow : Window
         base.OnPropertyChanged(change);
         if (change.Property != WindowStateProperty || _maximize is null)
             return;
+        UpdatePlacement();
         var isMaximized = WindowState == WindowState.Maximized;
         ((TextBlock)_maximize.Content!).Text = isMaximized ? "\uE923" : "\uE922";
         AutomationProperties.SetName(_maximize, isMaximized ? "Restore" : "Maximize");
         _titleBar.IsVisible = WindowState != WindowState.FullScreen;
+    }
+
+    /// <summary>Puts a window that is not visible yet where it was, or on a display that is connected.</summary>
+    internal void Place(WindowPlacement placement)
+    {
+        placement = WindowPlacements.Fit(placement, WindowPlacements.DisplaysOf(this), new Size(MinWidth, MinHeight));
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        (Width, Height) = (placement.Width, placement.Height);
+        Position = new PixelPoint(placement.X, placement.Y);
+        WindowState = placement.IsMaximized ? WindowState.Maximized : WindowState.Normal;
+        Placement = placement;
+    }
+
+    private void UpdatePlacement()
+    {
+        // Windows moves a window before it reports that it is maximized or minimized, so the state is looked at later.
+        if (_placementChanging)
+            return;
+        _placementChanging = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _placementChanging = false;
+            if (!IsVisible)
+                return;
+            var placement = WindowState switch
+            {
+                WindowState.Normal => new WindowPlacement(Position.X, Position.Y, Bounds.Width, Bounds.Height, false),
+                WindowState.Maximized => Placement with { IsMaximized = true },
+                WindowState.FullScreen => Placement with { IsMaximized = _beforeFullScreen == WindowState.Maximized },
+                _ => Placement,
+            };
+            if (placement == Placement)
+                return;
+            Placement = placement;
+            PlacementChanged?.Invoke();
+        });
     }
 
     /// <summary>For a window whose last tab has moved to another one.</summary>
@@ -741,6 +882,8 @@ public sealed class ExplorerWindow : Window
         base.OnClosed(e);
         _services.Settings.Changed -= OnSettingsChanged;
         Preview.Dispose();
+        _activity.Close();
+        Repository.Dispose();
         foreach (var tab in Tabs.All.ToList())
         {
             Tabs.Remove(tab);
@@ -757,7 +900,7 @@ public sealed class ExplorerWindow : Window
             WindowWidth = WindowState == WindowState.Normal ? Bounds.Width : s.WindowWidth,
             WindowHeight = WindowState == WindowState.Normal ? Bounds.Height : s.WindowHeight,
             NavigationPaneWidth = _navigation.Bounds.Width > 0 ? _navigation.Bounds.Width : s.NavigationPaneWidth,
-            PreviewPaneWidth = Preview.IsVisible && Preview.Bounds.Width > 0 ? Preview.Bounds.Width : s.PreviewPaneWidth,
+            PreviewPaneWidth = _side.IsVisible && _side.Bounds.Width > 0 ? _side.Bounds.Width : s.PreviewPaneWidth,
         });
     }
 }

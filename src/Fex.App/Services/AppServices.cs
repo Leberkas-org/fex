@@ -1,6 +1,8 @@
 using Akka.Actor;
+using Fex.App.Git;
 using Fex.App.Windows;
 using Fex.Core.Folders;
+using Fex.Core.Git;
 using Fex.Core.Locations;
 using Fex.Core.Operations;
 using Fex.Core.Previews;
@@ -43,8 +45,12 @@ public sealed class AppServices : IDisposable
 
     /// <param name="post">Runs an action on the UI thread.</param>
     /// <param name="wrapReader">Lets tests delay reading a folder.</param>
+    /// <param name="folder">Where the open windows and profile pictures are remembered.</param>
+    /// <param name="gitEnvironment">Replaces variables for git. For tests.</param>
+    /// <param name="web">Replaces the connection to Gravatar. For tests.</param>
     public AppServices(
-        ShellServices shell, SettingsStore settings, Action<Action> post, Func<IFolderReader, IFolderReader>? wrapReader = null)
+        ShellServices shell, SettingsStore settings, string folder, Action<Action> post, Func<IFolderReader, IFolderReader>? wrapReader = null,
+        IReadOnlyDictionary<string, string?>? gitEnvironment = null, HttpMessageHandler? web = null)
     {
         Shell = shell;
         Settings = settings;
@@ -62,7 +68,12 @@ public sealed class AppServices : IDisposable
         PreviewPlugins.Add(new TextPreviewPlugin());
         PreviewPlugins.Add(new ImagePreviewPlugin());
         Previews = new PreviewService(_system, PreviewPlugins, PreviewLimits.Default);
+        Repositories = new RepositoryService(_system, _threads, Path.Combine(folder, "git"), settings.AreHooksApproved, gitEnvironment);
+        Clones = new Clones(Repositories, post);
+        Portraits = new Portraits(
+            () => new Avatars(Path.Combine(folder, "avatars"), web ?? Avatars.Web(), TimeProvider.System), settings, post);
         Windows = new WindowManager(this);
+        Session = new SessionStore(folder, Windows.Capture, post);
     }
 
     public ShellServices Shell { get; }
@@ -79,9 +90,29 @@ public sealed class AppServices : IDisposable
 
     public PreviewService Previews { get; }
 
+    public RepositoryService Repositories { get; }
+
+    public Clones Clones { get; }
+
+    public Portraits Portraits { get; }
+
     public WindowManager Windows { get; }
 
-    public Tabs.TabViewModel OpenTab(Location location) => new(_tabs, Settings, location, Post);
+    public SessionStore Session { get; }
+
+    /// <param name="isRestored">The tab opens its folder when it is first shown.</param>
+    public Tabs.TabViewModel OpenTab(Location location, bool isRestored = false)
+    {
+        var tab = new Tabs.TabViewModel(_tabs, Settings, location, Post, isRestored);
+        tab.StateChanged += () =>
+        {
+            if (tab.Location.Equals(location))
+                return;
+            location = tab.Location;
+            Session.SaveSoon();
+        };
+        return tab;
+    }
 
     /// <summary>Subfolders for menus and the folder tree, in the usual order.</summary>
     public Task<IReadOnlyList<FolderItem>> ReadSubfolders(Location location) => _threads.Run(location, () =>
@@ -94,6 +125,9 @@ public sealed class AppServices : IDisposable
 
     public void Dispose()
     {
+        Session.Dispose();
+        Portraits.Dispose();
+        Clones.Dispose();
         _system.Dispose();
         Settings.Dispose();
     }

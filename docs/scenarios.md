@@ -194,3 +194,106 @@ Result for every scenario of `add-file-explorer-v1`, on Windows 11 Pro 10.0.2630
 | Launch again | Test: `Later_starts_pass_their_arguments_to_the_first`; App: `window` |  |
 | Launch with a folder | App: `window` |  |
 | Close the last window while copying | App: `closing`, `running` |  |
+
+# Git integration
+
+Every scenario of `add-git-integration`, 2026-12-29. 79 scenarios: 74 passed, 5 with an open part.
+
+## file-preview (changed)
+
+| Scenario | Passed | Open |
+|---|---|---|
+| Select a file | Test: `Text_follows_the_selection` |  |
+| No single file selected | Test: `Text_follows_the_selection` |  |
+| No single file selected in a repository | Test: `Selection_decides_between_file_and_repository` |  |
+| Hidden pane | Test: `Hidden_pane_reads_only_the_branch` |  |
+
+## git-repository
+
+| Scenario | Passed | Open |
+|---|---|---|
+| Open a subfolder | Test: `Only_what_is_visible_is_read`, `Repository_is_found_from_every_kind_of_folder` |  |
+| Outside a repository | Test: `Outside_of_repositories_nothing_is_shown` |  |
+| Worktree or submodule | Test: `Worktree_sees_its_own_branch_and_commits`, `Repository_is_found_from_every_kind_of_folder` |  |
+| Git refuses the repository | Test: `Refused_repository_shows_what_git_says` |  |
+| No git | Test: `Without_git_the_folder_is_shown_as_usual` |  |
+| Ahead and behind | Test: `Branch_button_shows_the_branch_and_its_counts` |  |
+| No branch | Test: `Branch_button_shows_the_branch_and_its_counts` |  |
+| Empty repository | Test: `Outside_of_repositories_nothing_is_shown` |  |
+| Commit in a terminal | Test: `Changes_by_other_programs_are_seen`; App: `git` |  |
+| Refresh | Test: `F5_finds_a_new_repository` |  |
+| Commit during a refresh | Test: `Reading_neither_disturbs_other_programs_nor_runs_hooks` |  |
+| Rename the repository folder | Test: `Root_can_be_renamed_while_it_is_watched`; App: `git` |  |
+| Git in the opened folder | Test: `Git_comes_from_the_first_allowed_entry_of_the_path` |  |
+| Relative or inner PATH entry | Test: `Git_comes_from_the_first_allowed_entry_of_the_path`, `Entry_that_leads_into_the_repository_is_ignored` |  |
+| Harmful setting | Test: `Reading_runs_nothing`, `Changing_the_repository_runs_nothing`, `Connecting_runs_nothing` |  |
+| Credential manager | Test: `Credential_helpers_of_the_user_are_asked` | Sign in with Git Credential Manager |
+| Setting cannot be neutralized | Test: `Files_that_need_a_filter_of_the_repository_are_refused`, `Remote_that_names_a_program_is_refused` |  |
+| Refresh in an approved repository | Test: `Approved_hooks_run_with_commands_and_never_while_reading` |  |
+| Continue without hooks | Test: `User_decides_about_hooks`, `Approval_lasts_until_it_is_withdrawn` |  |
+| Cancel | Test: `Message_is_kept_after_cancel_failure_and_leaving` |  |
+| No matching hook | Test: `Hooks_a_command_would_run_are_found` |  |
+| Approve | Test: `Approval_lasts_until_it_is_withdrawn` |  |
+| Another copy | Test: `Approval_lasts_until_it_is_withdrawn` |  |
+| Changed hooks | Test: `Approval_lasts_until_it_is_withdrawn` |  |
+| Withdraw approval | Test: `Approval_lasts_until_it_is_withdrawn` |  |
+
+## git-history
+
+| Scenario | Passed | Open |
+|---|---|---|
+| Open a repository | Test: `Hidden_pane_reads_only_the_branch` |  |
+| Select a file and clear the selection | Test: `Selection_decides_between_file_and_repository` |  |
+| Select a folder | Test: `Selection_decides_between_file_and_repository` |  |
+| Hidden pane | Test: `Hidden_pane_reads_only_the_branch` |  |
+| Merge | Test: `Merge_leads_to_both_parents`, `Merge_with_three_parents` |  |
+| Branches and tags | Test: `History_can_be_used_with_the_keyboard`; pictures compared with the mockup |  |
+| Many parallel branches | Test: `Wide_graph_leaves_room_for_the_subjects` |  |
+| Empty repository | Test: `Outside_of_repositories_nothing_is_shown` |  |
+| No profile picture | Test: `Initials_come_from_the_name`, `Colors_belong_to_authors` |  |
+| Branch lines | Pictures compared with the mockup |  |
+| Not decided yet | Test: `Pictures_are_requested_only_after_consent`; App: `git` |  |
+| Decline | Test: `Pictures_are_requested_only_after_consent` |  |
+| Turn off again | Test: `Pictures_are_requested_only_after_consent` |  |
+| Known author | Test: `Answers_are_remembered_for_a_week_also_after_a_restart` |  |
+| Offline | Test: `Offline_is_tried_again_later` |  |
+| Scroll to older commits | Test: `Older_commits_are_added_and_stay_when_new_ones_arrive`; App: `git-speed` |  |
+| New commit while scrolled down | Test: `Commits_in_view_stay_when_new_ones_arrive` |  |
+| Select a commit | Test: `Details_of_normal_first_and_merge_commits` |  |
+| Merge commit | Test: `Details_of_normal_first_and_merge_commits` |  |
+| Late result | Test: `Nothing_arrives_after_leaving` |  |
+| Keyboard | Test: `History_can_be_used_with_the_keyboard` |  |
+| Screen reader | Test: `History_can_be_used_with_the_keyboard`; App: `git` | Listen with Narrator |
+
+## git-commands
+
+| Scenario | Passed | Open |
+|---|---|---|
+| Fetch | Test: `Fetch_updates_only_remote_branches`; App: `git` |  |
+| No conflicts | Test: `Pull_moves_the_branch_forward`, `Pull_follows_the_users_settings` |  |
+| Git needs a decision | Test: `Pull_without_a_configured_method_changes_nothing` |  |
+| Conflicts after a pull | Test: `Pull_with_conflicts_can_be_aborted` |  |
+| Abort | Test: `Pull_with_conflicts_can_be_aborted`, `Conflicts_can_be_aborted` |  |
+| Finished in a terminal | Test: `Merge_can_be_finished_in_a_terminal` |  |
+| New branch | The question only: Test: `Push_asks_for_one_of_several_remotes` | Pushing was never run: `GitPushTests`, or by hand |
+| Remote has newer commits | - | Pushing was never run: `GitPushTests`, or by hand |
+| Remote branch | Test: `Switch_to_local_and_remote_branches`, `Branch_menu_filters_switches_and_creates` |  |
+| Uncommitted changes in the way | Test: `Switch_never_overwrites_changes` |  |
+| Invalid name | Test: `Branch_names_are_checked`, `Branch_menu_filters_switches_and_creates` |  |
+| Paste an address | Test: `Pasted_address_is_cloned_and_opened` | Clone from a real server |
+| Folder exists | Test: `Pasted_address_is_cloned_and_opened` |  |
+| Cancel or failure | Test: `Clone_can_be_cancelled_and_other_text_does_nothing`, `Failed_clone_leaves_nothing_behind`, `Unfinished_clone_is_deleted_when_the_app_ends` |  |
+| Files in the clipboard | Test: `Files_in_the_clipboard_come_first` |  |
+| No origin yet | Test: `Pasted_address_becomes_origin_after_a_question` |  |
+| Other origin | Test: `Pasted_address_becomes_origin_after_a_question` |  |
+| Decline | Test: `Pasted_address_becomes_origin_after_a_question` |  |
+| Open a listed file | Test: `Listed_file_opens_in_its_folder` |  |
+| Nothing changed | Test: `Commit_takes_the_ticked_files` |  |
+| Some files ticked | Test: `Commit_takes_the_ticked_files` |  |
+| File staged elsewhere | Test: `Commit_contains_exactly_the_ticked_files` |  |
+| List changes while ticking | Test: `Commit_takes_the_ticked_files` |  |
+| Missing message or files | Test: `Commit_takes_the_ticked_files` |  |
+| Commit fails | Test: `Refused_commit_leaves_everything_as_it_was`, `Message_is_kept_after_cancel_failure_and_leaving` |  |
+| Slow remote | Test: `Running_command_is_shown_in_every_window_and_can_be_cancelled` |  |
+| Same repository in two tabs | Test: `Two_views_share_state_and_commands`, `Running_command_is_shown_in_every_window_and_can_be_cancelled` |  |
+| Sign-in fails | Test: `Missing_sign_in_fails_instead_of_waiting`, `Failure_is_shown_without_the_password` |  |

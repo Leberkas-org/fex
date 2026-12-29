@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/spikes/">
     <Project Path="spikes/Fex.EndToEnd/Fex.EndToEnd.csproj" />
+    <Project Path="spikes/Fex.Spikes.EndSession/Fex.Spikes.EndSession.csproj" />
     <Project Path="spikes/Fex.Spikes.Shell/Fex.Spikes.Shell.csproj" />
     <Project Path="spikes/Fex.Spikes.Startup/Fex.Spikes.Startup.csproj" />
   </Folder>

@@ -104,6 +104,18 @@ public sealed class SettingsStore : IPinnedFolders, IDisposable
     public void Unpin(IReadOnlyList<FolderLocation> folders) =>
         ChangePins(pins => pins.Any(folders.Contains) ? [.. pins.Except(folders)] : pins);
 
+    public bool AreHooksApproved(string root) => Current.HookRepositories.Contains(root, StringComparer.OrdinalIgnoreCase);
+
+    public void ApproveHooks(string root, bool approved) => Update(s =>
+        s.HookRepositories.Contains(root, StringComparer.OrdinalIgnoreCase) == approved ? s : s with
+        {
+            HookRepositories =
+            [
+                .. s.HookRepositories.Where(r => !r.Equals(root, StringComparison.OrdinalIgnoreCase)),
+                .. approved ? [root] : (IEnumerable<string>)[],
+            ],
+        });
+
     public FolderView ViewOf(Location location)
     {
         lock (_lock)

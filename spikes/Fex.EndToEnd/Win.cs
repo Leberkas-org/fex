@@ -27,6 +27,37 @@ internal static partial class Win
     [DllImport("user32")] private static extern uint MapVirtualKeyW(uint code, uint type);
     [DllImport("user32", CharSet = CharSet.Unicode)] private static extern bool GetUserObjectInformationW(nint handle, int index, StringBuilder text, int size, out int needed);
 
+    [DllImport("user32")] private static extern bool GetWindowPlacement(nint window, int[] placement);
+    [DllImport("user32")] public static extern bool ShowWindow(nint window, int command);
+    [DllImport("user32")] public static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
+
+    /// <summary>The state (1 normal, 2 minimized, 3 maximized) and the bounds in the normal state.</summary>
+    public static string PlacementOf(nint window)
+    {
+        var placement = new int[11];
+        placement[0] = 44;
+        GetWindowPlacement(window, placement);
+        return $"state {placement[2]} at {string.Join(' ', placement[7..])}";
+    }
+
+    /// <summary>Sends what Windows sends to all windows of a process when the user signs out.</summary>
+    public static void EndSession(uint process)
+    {
+        foreach (var message in new uint[] { 0x11, 0x16 })
+        {
+            var windows = new List<nint>();
+            EnumDesktopWindows(GetThreadDesktop(GetCurrentThreadId()), (window, _) =>
+            {
+                GetWindowThreadProcessId(window, out var owner);
+                if (owner == process)
+                    windows.Add(window);
+                return true;
+            }, 0);
+            foreach (var window in windows)
+                SendMessageTimeoutW(window, message, message == 0x16 ? 1 : 0, 0, 0, 5000, out _);
+        }
+    }
+
     public static string DesktopName()
     {
         var text = new StringBuilder(256);

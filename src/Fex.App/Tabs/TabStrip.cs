@@ -167,6 +167,7 @@ internal sealed class TabItemView : Border
     private readonly ContentControl _icon = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _title;
     private bool _isActive;
+    private bool _hasOpened;
 
     public TabItemView(AppServices services, TabStrip strip, TabViewModel tab)
     {
@@ -214,10 +215,11 @@ internal sealed class TabItemView : Border
     private void Update()
     {
         var name = Tab.Location.DisplayName;
-        if (_title.Text == name)
+        if (_title.Text == name && _hasOpened == Tab.HasOpened)
             return;
         _title.Text = name;
-        _icon.Content = new ItemIcon(_services.Images, AddressBar.IconItem(Tab.Location));
+        _hasOpened = Tab.HasOpened;
+        _icon.Content = new ItemIcon(_services.Images, AddressBar.IconItem(Tab.Location, _hasOpened));
         ToolTip.SetTip(this, Tab.Location.Address);
         AutomationProperties.SetName(this, name);
     }

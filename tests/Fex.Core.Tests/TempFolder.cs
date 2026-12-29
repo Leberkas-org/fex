@@ -24,7 +24,17 @@ public sealed class TempFolder : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(Path))
-            Directory.Delete(Path, recursive: true);
+        for (var attempt = 0; Directory.Exists(Path); attempt++)
+        {
+            try
+            {
+                Directory.Delete(Path, recursive: true);
+            }
+            catch (IOException) when (attempt < 40)
+            {
+                // A program that was ended a moment ago still uses the folder.
+                Thread.Sleep(50);
+            }
+        }
     }
 }

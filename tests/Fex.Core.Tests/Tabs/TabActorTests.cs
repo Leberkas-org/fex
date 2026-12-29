@@ -149,6 +149,63 @@ public sealed class TabActorTests : TestKit
         await Arrive(Location.ThisPc);
     }
 
+    private ITabSession OpenRestored(Location location) =>
+        _tabs.Open(location, false, e => TestActor.Tell(e, TestActor), keepLocation: true);
+
+    [Fact]
+    public async Task Restored_tab_stays_where_it_was_until_a_retry_succeeds()
+    {
+        var gone = _temp.Folder("gone");
+        using var tab = OpenRestored(gone);
+
+        Assert.Equal(gone, (await Next<TabEvent.Failed>()).Location);
+        await Next<TabEvent.Idle>();
+        await ExpectNoMsgAsync(TimeSpan.FromMilliseconds(200));
+
+        tab.Send(new TabCommand.Refresh());
+        Assert.Equal(gone, (await Next<TabEvent.Loading>()).Pending);
+        await Next<TabEvent.Failed>();
+        await Next<TabEvent.Idle>();
+
+        _reader.Add(gone, "x");
+        tab.Send(new TabCommand.Refresh());
+        Assert.False((await Arrive(gone)).CanGoBack);
+    }
+
+    [Fact]
+    public async Task Restored_tab_stays_where_it_was_when_cancelled()
+    {
+        var slow = Folder("slow", "x");
+        var gate = _reader.Block(slow);
+        using var tab = OpenRestored(slow);
+        await _reader.WaitForRead(slow);
+
+        tab.Send(new TabCommand.Cancel());
+
+        Assert.Equal(slow, (await Next<TabEvent.Failed>()).Location);
+        await Next<TabEvent.Idle>();
+        gate.Set();
+        await ExpectNoMsgAsync(TimeSpan.FromMilliseconds(200));
+    }
+
+    [Fact]
+    public async Task Restored_tab_that_is_not_open_can_go_elsewhere()
+    {
+        var gone = _temp.Folder("gone");
+        _reader.Add(_temp.Location, "gone");
+        using var tab = OpenRestored(gone);
+        await Next<TabEvent.Idle>();
+
+        // The last failure is about its own location again, which it still shows.
+        tab.Send(new TabCommand.Navigate(_temp.Location.Child("missing"), TabViewState.Empty));
+        await Next<TabEvent.Failed>(f => !f.Location.Equals(gone));
+        Assert.Equal(gone, (await Next<TabEvent.Failed>()).Location);
+        await Next<TabEvent.Idle>();
+
+        tab.Send(new TabCommand.GoUp(TabViewState.Empty));
+        Assert.Equal(["gone"], (await Arrive(_temp.Location)).Restore.Selected);
+    }
+
     [Fact]
     public async Task Cancel_stays_at_the_previous_location()
     {

@@ -35,6 +35,7 @@ public sealed class TabCollection
         if (Active == tab)
         {
             Active = _tabs.Count == 0 ? null : _tabs[Math.Min(index, _tabs.Count - 1)];
+            Active?.Start();
             ActiveChanged?.Invoke();
         }
 
@@ -56,6 +57,7 @@ public sealed class TabCollection
         if (Active == tab)
             return;
         Active = tab;
+        tab.Start();
         ActiveChanged?.Invoke();
     }
 
