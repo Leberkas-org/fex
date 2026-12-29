@@ -37,7 +37,7 @@ public sealed class TestShell : IDisposable, IShellLauncher, IShellMenu, IFileCl
     private AppServices Start() => new(
         new ShellServices(new ShellImages(), this, this, this, this, this, new ShellTypeNames(), this, new ExplorerNameComparer()),
         new SettingsStore(_settingsFolder.Path, () => [Temp.Path]), _settingsFolder.Path, Defaults,
-        action => Dispatcher.UIThread.Post(action), reader => Reader = new GatedReader(reader), _git.Environment, Web);
+        action => Dispatcher.UIThread.Post(action), reader => Reader = new GatedReader(reader), _git.Environment, Web, Updater, Clock);
 
     /// <summary>The app ends and starts again, but opens no window yet.</summary>
     /// <param name="crash">The first one gets no chance to save anything.</param>
@@ -59,6 +59,12 @@ public sealed class TestShell : IDisposable, IShellLauncher, IShellMenu, IFileCl
 
     /// <summary>Takes the place of Gravatar.</summary>
     public WebStandIn Web { get; } = new();
+
+    /// <summary>Takes the place of the releases on GitHub. Counts after a restart, and only once the search was started.</summary>
+    public IUpdater? Updater { get; set; }
+
+    /// <summary>The time for searching updates. It stands still.</summary>
+    public ManualClock Clock { get; } = new();
 
     public AppServices Services { get; private set; }
 
@@ -82,6 +88,9 @@ public sealed class TestShell : IDisposable, IShellLauncher, IShellMenu, IFileCl
     public List<(string Program, string Folder)> EditorOpened { get; } = [];
 
     public List<FileOperationRequest> Requests { get; } = [];
+
+    /// <summary>What file operations wait for before they begin.</summary>
+    public Task OperationDelay { get; set; } = Task.CompletedTask;
 
     public List<IReadOnlyList<string>> Dragged { get; } = [];
 
@@ -219,9 +228,10 @@ public sealed class TestShell : IDisposable, IShellLauncher, IShellMenu, IFileCl
         return FileDropEffects.None;
     }
 
-    Task<FileOperationResult> IFileOperationRunner.Run(FileOperationRequest request)
+    async Task<FileOperationResult> IFileOperationRunner.Run(FileOperationRequest request)
     {
         Requests.Add(request);
-        return _runner.Run(request with { Options = request.Options | FileOperationOptions.Silent });
+        await OperationDelay;
+        return await _runner.Run(request with { Options = request.Options | FileOperationOptions.Silent });
     }
 }

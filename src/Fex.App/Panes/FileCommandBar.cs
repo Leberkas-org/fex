@@ -64,6 +64,10 @@ public sealed class FileCommandBar : Border
         Editor.Margin = new Thickness(4, 0);
         Editor.IsVisible = false;
         DockPanel.SetDock(Editor, Dock.Right);
+        Restart = Ui.IconButton("", "Restart to update", services.Updates.Restart);
+        AddText(Restart, "\uE777", "Restart to update");
+        ToolTip.SetShowOnDisabled(Restart, true);
+        DockPanel.SetDock(Restart, Dock.Right);
 
         Child = new DockPanel
         {
@@ -71,6 +75,7 @@ public sealed class FileCommandBar : Border
             {
                 preview,
                 Editor,
+                Restart,
                 new StackPanel
                 {
                     Orientation = Orientation.Horizontal,
@@ -80,6 +85,7 @@ public sealed class FileCommandBar : Border
                 },
             },
         };
+        UpdateRestart();
     }
 
     internal Button Branch { get; }
@@ -92,6 +98,9 @@ public sealed class FileCommandBar : Border
 
     /// <summary>Hidden unless VS Code is installed.</summary>
     internal Button Editor { get; }
+
+    /// <summary>Hidden until a new version is ready.</summary>
+    internal Button Restart { get; }
 
     internal bool HasGit => _git.IsVisible;
 
@@ -116,11 +125,27 @@ public sealed class FileCommandBar : Border
 
     private void UpdateTexts()
     {
+        var width = Bounds.Width - (Restart.IsVisible ? 44 : 0);
         foreach (var text in _gitTexts)
-            text.IsVisible = Bounds.Width >= 1000;
+            text.IsVisible = width >= 1000;
         foreach (var text in _otherTexts)
-            text.IsVisible = !HasGit || Bounds.Width >= 800;
-        _branchName.MaxWidth = Bounds.Width >= 1000 ? 180 : 110;
+            text.IsVisible = !HasGit || width >= 800;
+        TextOf(Restart).IsVisible = width >= (HasGit ? 1130 : 700);
+        _branchName.MaxWidth = width >= 1000 ? 180 : 110;
+    }
+
+    /// <summary>Follows the search for new versions and the operations that a restart would interrupt.</summary>
+    internal void UpdateRestart()
+    {
+        var updates = _services.Updates;
+        Restart.IsVisible = updates.Version is not null;
+        Restart.IsEnabled = updates.CanRestart;
+        var tip = updates.CanRestart
+            ? $"Restart fex to install version {updates.Version}"
+            : $"Version {updates.Version} can be installed when the running file or git operation has ended";
+        ToolTip.SetTip(Restart, tip);
+        AutomationProperties.SetHelpText(Restart, tip);
+        UpdateTexts();
     }
 
     private void UpdateGit()

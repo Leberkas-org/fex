@@ -1,3 +1,4 @@
+using Fex.App.Services;
 using Fex.Core.Git;
 using Fex.Core.Locations;
 
@@ -17,7 +18,7 @@ public sealed class Clone(GitAddress address)
 }
 
 /// <summary>All running clones of the app. They do not depend on a tab or window. Used on the UI thread.</summary>
-public sealed class Clones(RepositoryService repositories, Action<Action> post) : IDisposable
+public sealed class Clones(RepositoryService repositories, RunningWork work, Action<Action> post) : IDisposable
 {
     private readonly List<Clone> _running = [];
     private readonly HashSet<Task> _tasks = [];
@@ -31,11 +32,11 @@ public sealed class Clones(RepositoryService repositories, Action<Action> post) 
         var clone = new Clone(address);
         _running.Add(clone);
         Changed?.Invoke();
-        var task = repositories.Clone(address, parent, text => post(() =>
+        var task = work.Track(() => repositories.Clone(address, parent, text => post(() =>
         {
             clone.Progress = text;
             Changed?.Invoke();
-        }), clone.Cancellation.Token);
+        }), clone.Cancellation.Token));
         _tasks.Add(task);
         try
         {

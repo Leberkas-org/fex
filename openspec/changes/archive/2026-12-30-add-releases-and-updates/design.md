@@ -14,7 +14,15 @@ See `proposal.md` for motivation and `specs/` for behavior. Facts that shape the
 - Tags and releases created with the default token of GitHub Actions do not start other workflows.
 - The latest stable version of the Velopack library and tool is 1.2.161.
 
-Not verified: the documentation found says nothing clear about Velopack and Native AOT.
+Tried on 2026-12-29: Velopack works with Native AOT and adds no warnings. A native program found, downloaded and recognized an
+update from a local folder, and read the releases on GitHub. The files for a release are:
+
+| File | Size |
+|---|---|
+| `fex-win-Setup.exe` | 35 MB |
+| `fex-0.1.1-full.nupkg` | 28 MB |
+| `fex-0.1.1-delta.nupkg` | 17 KB, for the same program with another version number |
+| `releases.win.json` | the list that installed copies read |
 
 ## Goals / Non-Goals
 
@@ -75,16 +83,16 @@ It docks to the right, left of the VS Code button, and is hidden until an update
 
 ### 7. release-please with drafts
 
-One workflow, `release.yml`, runs on pushes to `master` and has two jobs:
+One workflow, `release.yml`, runs on pushes to `main` and has two jobs:
 
 1. **release-please** maintains the release pull request. After its merge it creates the tag and a draft release.
 2. **package** runs only if a release was created. It checks out the tag, tests, publishes with AOT, packs, uploads, and finally makes the release public.
 
 - Both are in one workflow because the tag would not start another one. A personal access token would solve that too, but has to be stored and renewed.
 - `draft` with `force-tag-creation` keeps unfinished releases hidden. Without the second setting, release-please does not find its last release.
-- The release type is `simple`, with a manifest starting at `0.0.0` and `bump-minor-pre-major`. The first `feat:` commit therefore leads to 0.1.0.
+- The release type is `simple`, with a manifest starting at `0.0.0` and `bump-minor-pre-major`. release-please takes `0.0.0` for "never released" and would start with 1.0.0, so `initial-version` is 0.1.0.
 - The version is passed to `dotnet publish` and `vpk pack` from the tag. It is not stored in a project file as well.
-- Uploading must be repeatable, so that a failed job can be run again. `vpk upload github --merge` is used if it accepts the draft, otherwise `gh release upload --clobber`.
+- Uploading must be repeatable, so that a failed job can be run again. `gh release upload --clobber` replaces files that are already there. Running the job again also works after the release became public, because the version itself is left out when looking for the previous one.
 - Only the workflow's own jobs get write access. `build.yml` stays read-only.
 
 ### 8. Packaging
@@ -92,6 +100,7 @@ One workflow, `release.yml`, runs on pushes to `master` and has two jobs:
 - `vpk` is pinned as a local tool to the version of the library.
 - `vpk pack` uses the title `fex`, the existing icon and `fex.exe`. It leaves out `.pdb` files by default.
 - The previous release is downloaded first, so that small delta updates can be made. The first release has none, and the step must tolerate that.
+- `scripts/pack.sh` does this, so that it can be tried without the workflow. It takes the previous version out of `releases.win.json`, because its files are not part of the release.
 - There is no portable version, because it would be a second way to install that has to be tested.
 - Setup creates only a Start menu entry. Velopack would also put one on the desktop.
 
@@ -106,7 +115,7 @@ One workflow, `release.yml`, runs on pushes to `master` and has two jobs:
 
 ## Migration Plan
 
-1. Commit the open work, then push `master` as the first and default branch.
+1. Commit the open work, then push `main` as the first and default branch.
 2. Allow Actions to create pull requests on GitHub.
 3. Merge this change with a `feat:` commit. The release pull request for 0.1.0 appears.
 4. Merge it, install 0.1.0, and release 0.1.1 to prove the update.

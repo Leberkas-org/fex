@@ -109,6 +109,7 @@ public sealed class ExplorerWindow : Window
         services.Settings.Changed += OnSettingsChanged;
         Repository.Changed += UpdateSelection;
         services.Editor.Changed += UpdateSelection;
+        services.Updates.Changed += _commands.UpdateRestart;
         ConnectList();
 
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
@@ -933,6 +934,7 @@ public sealed class ExplorerWindow : Window
         base.OnClosed(e);
         _services.Settings.Changed -= OnSettingsChanged;
         _services.Editor.Changed -= UpdateSelection;
+        _services.Updates.Changed -= _commands.UpdateRestart;
         Preview.Dispose();
         _activity.Close();
         Repository.Dispose();

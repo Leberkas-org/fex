@@ -50,9 +50,12 @@ public sealed class AppServices : IDisposable
     /// <param name="defaults">Folders Quick access starts with.</param>
     /// <param name="gitEnvironment">Replaces variables for git. For tests.</param>
     /// <param name="web">Replaces the connection to Gravatar. For tests.</param>
+    /// <param name="updater">Null if this copy is not to be updated.</param>
+    /// <param name="time">Replaces the clock for updates. For tests.</param>
     public AppServices(
         ShellServices shell, SettingsStore settings, string folder, DefaultPins defaults, Action<Action> post,
-        Func<IFolderReader, IFolderReader>? wrapReader = null, IReadOnlyDictionary<string, string?>? gitEnvironment = null, HttpMessageHandler? web = null)
+        Func<IFolderReader, IFolderReader>? wrapReader = null, IReadOnlyDictionary<string, string?>? gitEnvironment = null, HttpMessageHandler? web = null,
+        IUpdater? updater = null, TimeProvider? time = null)
     {
         Shell = shell;
         Settings = settings;
@@ -66,7 +69,7 @@ public sealed class AppServices : IDisposable
         _arranger = new ItemArranger(shell.NameComparer, shell.TypeNames);
         _tabs = new TabService(_system, new TabServices(
             _reader, _arranger, _threads, drives, settings, location => settings.ViewOf(location).Sort));
-        Operations = new FileOperations(_system, shell.Operations);
+        Operations = new TrackedFileOperations(new FileOperations(_system, shell.Operations), Work);
         Editor = new EditorSearch(shell.Editor, post);
         Images = new ImageCache(shell.Images, post);
         PreviewPlugins.Add(new TextPreviewPlugin());
@@ -75,11 +78,14 @@ public sealed class AppServices : IDisposable
         PreviewPlugins.Add(new MarkdownPreviewPlugin());
         Previews = new PreviewService(_system, PreviewPlugins, PreviewLimits.Default);
         Repositories = new RepositoryService(_system, _threads, Path.Combine(folder, "git"), settings.AreHooksApproved, gitEnvironment);
-        Clones = new Clones(Repositories, post);
+        Clones = new Clones(Repositories, Work, post);
         Portraits = new Portraits(
             () => new Avatars(Path.Combine(folder, "avatars"), web ?? Avatars.Web(), TimeProvider.System), settings, post);
         Windows = new WindowManager(this);
         Session = new SessionStore(folder, Windows.Capture, post);
+        Updates = new Updates(updater, Work, time ?? TimeProvider.System, post);
+        Updates.Restarting += Session.Freeze;
+        Windows.LastClosed += Updates.OnLastWindowClosed;
     }
 
     public ShellServices Shell { get; }
@@ -91,6 +97,10 @@ public sealed class AppServices : IDisposable
     public Action<Action> Post { get; }
 
     public IFileOperations Operations { get; }
+
+    public RunningWork Work { get; } = new();
+
+    public Updates Updates { get; }
 
     public EditorSearch Editor { get; }
 
@@ -135,6 +145,7 @@ public sealed class AppServices : IDisposable
 
     public void Dispose()
     {
+        Updates.Dispose();
         Session.Dispose();
         Portraits.Dispose();
         Clones.Dispose();

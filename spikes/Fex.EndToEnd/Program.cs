@@ -123,7 +123,7 @@ internal sealed class Checks(string exe, string root, string profile)
     }
 
     private string SettingsFolder =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "fex-" + profile);
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "fex-" + profile);
 
     private string SessionFile => Path.Combine(SettingsFolder, "session.json");
 

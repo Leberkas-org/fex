@@ -82,7 +82,7 @@ public sealed class RepositoryCommands(AppServices services, ExplorerWindow wind
         var answer = HookAnswer.None;
         while (true)
         {
-            switch (await repository.Session.Run(command, answer))
+            switch (await services.Work.Track(() => repository.Session.Run(command, answer)))
             {
                 case GitResult.Done:
                     return true;

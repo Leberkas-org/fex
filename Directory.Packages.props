@@ -15,6 +15,8 @@
     <PackageVersion Include="Svg.Skia" Version="[5.1.1]" />
     <PackageVersion Include="TextMateSharp.Grammars" Version="3.0.2" />
     <PackageVersion Include="Markdig" Version="1.8.0" />
+    <!-- Keep vpk in dotnet-tools.json at the same version. -->
+    <PackageVersion Include="Velopack" Version="1.2.161" />
   </ItemGroup>
   <ItemGroup>
     <PackageVersion Include="Akka.TestKit.Xunit" Version="$(AkkaVersion)" />
