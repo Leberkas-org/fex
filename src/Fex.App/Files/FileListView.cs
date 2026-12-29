@@ -376,7 +376,7 @@ public sealed class FileListView : Control, IImageConsumer
 
             if (column.Column == SortColumn.Name)
             {
-                DrawImage(context, image, new Rect(cell.X + 10, cell.Y + (cell.Height - 16) / 2, 16, 16));
+                DrawIcon(context, item, image, new Rect(cell.X + 10, cell.Y + (cell.Height - 16) / 2, 16, 16));
                 DrawLine(context, name, cell.WithX(cell.X + 32).WithWidth(cell.Width - 38), brush);
                 continue;
             }
@@ -400,13 +400,13 @@ public sealed class FileListView : Control, IImageConsumer
         var size = layout.IconSize;
         if (layout is GridLayout { IsTile: false })
         {
-            DrawImage(context, image, new Rect(bounds.X + (bounds.Width - size) / 2, bounds.Y + 6, size, size));
+            DrawIcon(context, item, image, new Rect(bounds.X + (bounds.Width - size) / 2, bounds.Y + 6, size, size));
             var text = Text(name, bounds.Width - 8, 2, brush, center: true);
             text.Draw(context, new Point(bounds.X + 4, bounds.Y + size + 10));
             return;
         }
 
-        DrawImage(context, image, new Rect(bounds.X + 8, bounds.Y + (bounds.Height - size) / 2, size, size));
+        DrawIcon(context, item, image, new Rect(bounds.X + 8, bounds.Y + (bounds.Height - size) / 2, size, size));
         var textArea = new Rect(bounds.X + size + 14, bounds.Y, bounds.Width - size - 20, bounds.Height);
         if (size <= 16)
         {
@@ -437,7 +437,7 @@ public sealed class FileListView : Control, IImageConsumer
     private static string DriveSpace(DriveItem drive) =>
         drive.IsReady ? $"{ItemText.Size(drive.Free)} free of {ItemText.Size(drive.Total)}" : "";
 
-    private static void DrawImage(DrawingContext context, Bitmap? image, Rect area)
+    private static void DrawIcon(DrawingContext context, FolderItem item, Bitmap? image, Rect area)
     {
         if (image is null)
         {
@@ -448,8 +448,10 @@ public sealed class FileListView : Control, IImageConsumer
         // Thumbnails keep their proportions. Nothing is enlarged.
         var scale = Math.Min(1, Math.Min(area.Width / image.Size.Width, area.Height / image.Size.Height));
         var size = image.Size * scale;
-        context.DrawImage(image, new Rect(
-            area.X + (area.Width - size.Width) / 2, area.Y + (area.Height - size.Height) / 2, size.Width, size.Height));
+        var shown = new Rect(
+            area.X + (area.Width - size.Width) / 2, area.Y + (area.Height - size.Height) / 2, size.Width, size.Height);
+        context.DrawImage(image, shown);
+        Ui.DrawSymbol(context, item.Symbol, shown);
     }
 
     private void DrawLine(DrawingContext context, string text, Rect area, IBrush brush, bool right = false)

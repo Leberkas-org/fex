@@ -309,8 +309,12 @@ internal sealed class TabActor : ReceiveActor
     private void Fail(Location target, FolderUnavailableException error)
     {
         StopPending();
+
+        // This PC comes first, because the start of a navigation removes the message of the one before.
+        if (_current is null && _kept is null)
+            StartWithout(null);
         _publish(new TabEvent.Failed(target, error.Message));
-        if (_current is null)
+        if (_current is null && _kept is not null)
             StartWithout(target.Equals(_kept) ? null : $"'{_kept}' is not open.");
         PublishActivity();
     }

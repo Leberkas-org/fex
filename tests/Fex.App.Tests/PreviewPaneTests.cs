@@ -2,7 +2,9 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Platform;
 using Avalonia.VisualTree;
+using Fex.App.Services;
 using Fex.App.Windows;
 using Fex.Core.Folders;
 using Fex.Previews;
@@ -120,7 +122,10 @@ public sealed class PreviewPaneTests : IDisposable
         var rows = Enumerable.Range(0, 500).Select(i => (IReadOnlyList<string>)[$"{i}", "x"]).ToList();
         var window = await ShowX(new PreviewResult.Table(["Number", "Letter"], rows));
 
-        var cells = window.Preview.GetVisualDescendants().OfType<SelectableTextBlock>().Select(t => t.Text).ToList();
+        // Rows are added in steps, so that a large table does not block the window.
+        List<string?> Cells() => [.. window.Preview.GetVisualDescendants().OfType<SelectableTextBlock>().Select(t => t.Text)];
+        await WaitFor(() => Cells().Count >= 2 * 201, "all rows");
+        var cells = Cells();
         Assert.Equal(["Number", "Letter", "0", "x"], cells.Take(4));
         Assert.Equal(2 * 201, cells.Count);
         Assert.Equal("Only a part of the table is shown.", window.Preview.Note);
@@ -143,6 +148,62 @@ public sealed class PreviewPaneTests : IDisposable
 
         Assert.Equal(new Size(2, 2), Assert.IsType<Image>(window.Preview.Shown).Source!.Size);
         Assert.Equal("20 x 20", window.Preview.Note);
+    }
+
+    private static PreviewResult.Image Pixels(int size, int original, bool isScalable) =>
+        new(size, size, size * 4, PreviewPixelFormat.Bgra32Premultiplied, new byte[size * size * 4], original, original, isScalable);
+
+    [AvaloniaTheory]
+    [InlineData(true, 16, true)]
+    [InlineData(false, 2000, true)]
+    [InlineData(false, 100, false)]
+    public async Task Image_is_requested_again_when_there_is_clearly_more_space(bool isScalable, int original, bool expected)
+    {
+        var plugin = Add(Pixels(100, original, isScalable));
+        _shell.Temp.File("a.x");
+        var window = await _shell.Open();
+        window.Click("a.x");
+        await WaitFor(() => window.Preview.Shown is Image, "image");
+        var first = plugin.Last!;
+        Assert.InRange(first.Width / first.Scaling, 200, Math.Max(200, window.Preview.Bounds.Width - 24));
+
+        // Smaller, and back.
+        window.Height -= 100;
+        await WaitFor(() => true);
+        window.Height += 100;
+        await Task.Delay(200);
+        await WaitFor(() => true);
+        Assert.Equal(1, plugin.Calls);
+
+        window.Height += 400;
+        if (expected)
+            await WaitFor(() => plugin.Calls >= 2 && plugin.Last!.Height > first.Height * 1.2, "a larger image");
+        else
+            await Task.Delay(300);
+        Assert.Equal(expected, plugin.Calls > 1);
+    }
+
+    [AvaloniaFact]
+    public async Task Scalable_image_fills_the_pane_and_follows_the_theme()
+    {
+        var plugin = Add(Pixels(50, 16, isScalable: true));
+        _shell.Temp.File("a.x");
+        var window = await _shell.Open();
+        window.Click("a.x");
+        await WaitFor(() => window.Preview.Shown is Image, "image");
+        Assert.True(window.Preview.Shown!.Bounds.Width > 150);
+        Assert.Equal("16 x 16", window.Preview.Note);
+        var isDark = plugin.Last!.IsDark;
+
+        try
+        {
+            Palette.Current.Apply(new PlatformColorValues { ThemeVariant = isDark ? PlatformThemeVariant.Light : PlatformThemeVariant.Dark });
+            await WaitFor(() => plugin.Last!.IsDark != isDark, "request for the other theme");
+        }
+        finally
+        {
+            Palette.Current.Apply(new PlatformColorValues { ThemeVariant = isDark ? PlatformThemeVariant.Dark : PlatformThemeVariant.Light });
+        }
     }
 
     [AvaloniaFact]
@@ -188,10 +249,13 @@ public sealed class PreviewPaneTests : IDisposable
 
         public int Calls => Volatile.Read(ref _calls);
 
+        public volatile PreviewRequest? Last;
+
         public PreviewPluginInfo Info { get; } = new("test", "Test", [".x"]);
 
         public Task<PreviewResult> CreatePreview(PreviewRequest request, CancellationToken cancellationToken)
         {
+            Last = request;
             Interlocked.Increment(ref _calls);
             return Task.FromResult(result);
         }

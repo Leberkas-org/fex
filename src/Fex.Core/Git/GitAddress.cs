@@ -35,6 +35,36 @@ public sealed partial record GitAddress
         return true;
     }
 
+    /// <summary>
+    /// The page of a repository in the browser, or null if there is none or it cannot be known. Services such as GitHub have
+    /// it at the same path as the repository.
+    /// </summary>
+    /// <param name="remote">The address of a remote as git knows it. It can be anything.</param>
+    public static Uri? WebsiteOf(string? remote)
+    {
+        var text = GitMessages.WithoutPasswords(remote?.Trim() ?? "");
+        var isWeb = Uri.TryCreate(text, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https";
+        if (!isWeb)
+        {
+            // The port of SSH says nothing about the website.
+            var match = Server().Match(text);
+            if (!match.Success || !Uri.TryCreate($"https://{match.Groups["host"].Value}/{match.Groups["path"].Value}", UriKind.Absolute, out uri))
+                return null;
+
+            // Short names stand for something in the user's SSH settings, and "ssh.example.com" is no website.
+            if (!uri.Host.Contains('.') || uri.Host.StartsWith("ssh.", StringComparison.OrdinalIgnoreCase))
+                return null;
+        }
+
+        var path = uri!.AbsolutePath.TrimEnd('/');
+        if (path.EndsWith(".git", StringComparison.OrdinalIgnoreCase))
+            path = path[..^4];
+        return path.Length <= 1 || uri.Host.Length == 0 ? null : new UriBuilder(uri.Scheme, uri.Host, uri.IsDefaultPort ? -1 : uri.Port, path).Uri;
+    }
+
+    [GeneratedRegex(@"^(?:ssh://(?<host>[A-Za-z0-9][\w.-]*)(?::\d+)?/|(?:[\w.-]+@)?(?<host>[A-Za-z0-9][\w.-]*):(?!//))/?(?<path>[^\s?#\\]+)$", RegexOptions.IgnoreCase)]
+    private static partial Regex Server();
+
     [GeneratedRegex(@"^https?://[^\s/-][^\s/]*/[^\s?#]+\.git/?$", RegexOptions.IgnoreCase)]
     private static partial Regex Web();
 

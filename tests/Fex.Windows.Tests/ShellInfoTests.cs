@@ -1,4 +1,5 @@
 using Fex.Core.Folders;
+using Fex.Core.Locations;
 using Fex.Core.Shell;
 using Fex.Core.Tests;
 
@@ -94,6 +95,25 @@ public sealed class ShellInfoTests : IDisposable
     }
 
     [Fact]
+    public void Colors_are_multiplied_with_their_alpha()
+    {
+        foreach (var size in new[] { 16, 24, 48 })
+        {
+            var icon = OnShellThread(() => new ShellImages().LoadIcon(Path.Combine(Environment.SystemDirectory, "notepad.exe"), size))!;
+            Assert.Contains(icon.Pixels.Chunk(4), p => p[3] is > 0 and < 255);
+            Assert.All(icon.Pixels.Chunk(4), p => Assert.True(p[0] <= p[3] && p[1] <= p[3] && p[2] <= p[3]));
+        }
+
+        byte[] straight = [200, 100, 0, 128, 10, 20, 30, 0], multiplied = [100, 50, 0, 128, 0, 0, 0, 0], none = [1, 2, 3, 0];
+        ShellImages.FixAlpha(straight);
+        Assert.Equal([100, 50, 0, 128, 0, 0, 0, 0], straight);
+        ShellImages.FixAlpha(multiplied);
+        Assert.Equal([100, 50, 0, 128, 0, 0, 0, 0], multiplied);
+        ShellImages.FixAlpha(none);
+        Assert.Equal([1, 2, 3, 255], none);
+    }
+
+    [Fact]
     public void Quick_access_defaults_are_in_order()
     {
         var folders = KnownFolders.ForQuickAccess().ToList();
@@ -103,6 +123,18 @@ public sealed class ShellInfoTests : IDisposable
         Assert.Equal(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), folders[0]);
         Assert.Equal(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), folders[2]);
         Assert.All(folders, f => Assert.True(Directory.Exists(f)));
+    }
+
+    [Fact]
+    public void Defaults_are_the_folders_of_the_first_start()
+    {
+        var defaults = KnownFolders.Defaults();
+        var folders = KnownFolders.ForQuickAccess().Select(LocationParser.FromPath).Cast<FolderLocation>().ToList();
+
+        Assert.All(folders, f => Assert.True(defaults.Contains(f)));
+        Assert.Equal(FolderSymbol.Person, defaults.ItemFor(folders[0]).Symbol);
+        Assert.All(folders[1..3], f => Assert.Equal(FolderSymbol.None, defaults.ItemFor(f).Symbol));
+        Assert.All(folders.Skip(3), f => Assert.Equal(FolderSymbol.Picture, defaults.ItemFor(f).Symbol));
     }
 
     [Fact]

@@ -331,4 +331,29 @@ public sealed class RepositoryTests : TestKit
         await Task.Delay(400);
         Assert.Equal([RepositoryChange.All], reports);
     }
+
+    [Fact]
+    public async Task Command_ends_with_a_message_after_an_unexpected_error()
+    {
+        _box.Init().Commit("a");
+        var fails = true;
+        var service = new RepositoryService(Sys, new DeviceThreads(), Path.Combine(_box.Path, "app2"),
+            _ => fails ? throw new InvalidOperationException("unexpected") : false, _box.Environment);
+        var view = new View(null!);
+        view.Session = service.Open((FolderLocation)LocationParser.FromPath(_box.Repo), view.Add);
+        view.Session.Show(RepositoryParts.None);
+        await view.Until(s => s.Head is not null, "state");
+        Assert.True(GitAddress.TryParse("https://example.com/a/b.git", out var address));
+
+        var result = await view.Session.Run(new GitCommand.SetOrigin(address)).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal("unexpected", Assert.IsType<GitResult.Failed>(result).Message);
+        await view.Until(s => s.Running is null, "the end of the command");
+
+        // The next one works again.
+        fails = false;
+        Assert.Equal(new GitResult.Done(), await view.Session.Run(new GitCommand.SetOrigin(address)).WaitAsync(TimeSpan.FromSeconds(10)));
+        await view.Until(s => s.Origin == address.DisplayText, "origin");
+        view.Dispose();
+    }
 }

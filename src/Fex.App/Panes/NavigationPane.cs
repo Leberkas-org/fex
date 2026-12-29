@@ -25,6 +25,9 @@ public sealed class NavigationNode(string title, Location location, int depth, N
     public Location Location { get; } = location;
     public int Depth { get; } = depth;
     public NavigationNode? Parent { get; } = parent;
+    /// <summary>Pinned to Quick access, and not one of the folders it starts with.</summary>
+    public bool IsPinnedByUser { get; init; }
+
     public FolderItem Icon { get; init; } = AddressBar.IconItem(location);
 
     public bool IsExpanded
@@ -182,19 +185,35 @@ public sealed class NavigationPane : ListBox
             _ = Toggle(node);
         };
 
-        var row = new StackPanel
+        Panel row = node.IsPinnedByUser ? new DockPanel() : new StackPanel { Orientation = Orientation.Horizontal };
+        row.Margin = new Thickness(node.Depth * 14, 0, 0, 0);
+        row.Children.Add(arrow);
+        row.Children.Add(new ItemIcon(_services.Images, node.Icon) { Margin = new Thickness(2, 0, 8, 0) });
+        var title = new TextBlock { Text = node.Title, VerticalAlignment = VerticalAlignment.Center, FontSize = 12 };
+        if (node.IsPinnedByUser)
         {
-            Orientation = Orientation.Horizontal,
-            Margin = new Thickness(node.Depth * 14, 0, 0, 0),
-            Children =
-            {
-                arrow,
-                new ItemIcon(_services.Images, node.Icon) { Margin = new Thickness(2, 0, 8, 0) },
-                new TextBlock { Text = node.Title, VerticalAlignment = VerticalAlignment.Center, FontSize = 12 },
-            },
-        };
+            // At the right edge. The name takes what is left.
+            var pin = Ui.Glyph("\uE840", 11);
+            pin.Margin = new Thickness(6, 0, 8, 0);
+            pin.Opacity = 0.7;
+            pin.IsHitTestVisible = false;
+            DockPanel.SetDock(pin, Dock.Right);
+            row.Children.Add(pin);
+            title.TextTrimming = TextTrimming.CharacterEllipsis;
+        }
+
+        row.Children.Add(title);
         AutomationProperties.SetName(row, node.Title);
         return row;
+    }
+
+    protected override void PrepareContainerForItemOverride(Control container, object? item, int index)
+    {
+        base.PrepareContainerForItemOverride(container, item, index);
+        if (item is not NavigationNode node)
+            return;
+        AutomationProperties.SetName(container, node.Title);
+        AutomationProperties.SetHelpText(container, node.IsPinnedByUser ? "Pinned" : "");
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
@@ -296,13 +315,15 @@ public sealed class NavigationPane : ListBox
 
         // Quick access keeps the order in which the folders were pinned.
         if (node == _quickAccess)
-            folders = [.. _services.Settings.Pins.Select(p => FolderItem.ForFolder(p))];
+            folders = [.. _services.Settings.Pins.Select(p => _services.Defaults.ItemFor(p))];
 
         foreach (var folder in folders)
         {
             var title = Files.ItemText.Name(folder, true, _services.Shell.TypeNames.GetTypeName);
-            _nodes.Insert(++index, new NavigationNode(title, LocationParser.FromPath(folder.Path), node.Depth + 1, node)
+            var location = LocationParser.FromPath(folder.Path);
+            _nodes.Insert(++index, new NavigationNode(title, location, node.Depth + 1, node)
             {
+                IsPinnedByUser = node == _quickAccess && location is FolderLocation pin && !_services.Defaults.Contains(pin),
                 Icon = folder,
                 CanExpand = node != _quickAccess,
             });

@@ -297,3 +297,98 @@ Every scenario of `add-git-integration`, 2026-12-29. 79 scenarios: 74 passed, 5 
 | Slow remote | Test: `Running_command_is_shown_in_every_window_and_can_be_cancelled` |  |
 | Same repository in two tabs | Test: `Two_views_share_state_and_commands`, `Running_command_is_shown_in_every_window_and_can_be_cancelled` |  |
 | Sign-in fails | Test: `Missing_sign_in_fails_instead_of_waiting`, `Failure_is_shown_without_the_password` |  |
+
+# Explorer conveniences
+
+Every scenario of `add-explorer-conveniences`, 2026-12-29. 26 scenarios: 24 passed, 2 with an open part.
+
+## explorer-appearance (changed)
+
+| Scenario | Passed | Open |
+|---|---|---|
+| Registered file type | Test: `Colors_are_multiplied_with_their_alpha`; see also above | Compare the icons with Explorer |
+| Profile folder and Screenshots in Quick access | Test: `Only_the_profile_and_screenshots_have_symbols_and_only_in_quick_access`; pictures at 100%, 150% and 200%, light and dark |  |
+| Folder was moved | Test: `Only_the_profile_and_screenshots_have_symbols_and_only_in_quick_access`, `Defaults_are_the_folders_of_the_first_start` |  |
+| The same folders elsewhere | Test: `Only_the_profile_and_screenshots_have_symbols_and_only_in_quick_access` |  |
+
+## external-editor
+
+| Scenario | Passed | Open |
+|---|---|---|
+| Open a folder | Test: `Opens_the_shown_folder_and_not_the_selected_one`; by hand |  |
+| Subfolder is selected | Test: `Opens_the_shown_folder_and_not_the_selected_one` |  |
+| Unusual paths | Test: `Folder_reaches_the_program_unchanged_with_a_clean_environment`; by hand |  |
+| No folder is shown | Test: `Disabled_where_no_folder_is_shown` |  |
+| VS Code cannot be started | Test: `Failure_is_shown_with_its_reason`, `Program_that_cannot_be_started_gives_the_reason` |  |
+| Screen reader | Test: `Opens_the_shown_folder_and_not_the_selected_one`; App: `window` |  |
+| Not installed | Test: `Button_follows_installing_and_removing_in_all_windows`, `Every_place_is_searched_in_order` |  |
+| Not in PATH | Test: `Every_place_is_searched_in_order`; App: `window` | An installation for one user only was not available for testing |
+| Installed while the app is running | Test: `Button_follows_installing_and_removing_in_all_windows` |  |
+| Close the app | By hand |  |
+| App was started from a VS Code terminal | Test: `Folder_reaches_the_program_unchanged_with_a_clean_environment`; by hand |  |
+
+## location-navigation (added)
+
+| Scenario | Passed | Open |
+|---|---|---|
+| Pin a folder | Test: `Only_folders_pinned_by_the_user_show_a_pin` |  |
+| Default folders | Test: `Only_folders_pinned_by_the_user_show_a_pin` |  |
+| Narrow pane | Test: `Pin_stays_visible_next_to_a_long_name_and_can_be_clicked` |  |
+| Click the pin | Test: `Pin_stays_visible_next_to_a_long_name_and_can_be_clicked` |  |
+| Screen reader | Test: `Only_folders_pinned_by_the_user_show_a_pin` |  |
+
+## tabs-and-windows (changed)
+
+| Scenario | Passed | Open |
+|---|---|---|
+| Open a new tab | Test: `Opening_switching_and_closing`; App: `session` |  |
+| Open a new tab from a page | Test: `New_tab_shows_the_same_page` |  |
+| New tab starts fresh | Test: `New_tab_starts_fresh` |  |
+| Location has become unavailable | Test: `New_tab_for_a_deleted_folder_shows_this_pc_and_an_error` |  |
+| Open a folder in a new tab | Test: `Middle_click_opens_a_folder_in_a_background_tab` |  |
+| Close the last tab | Test: `Closing_the_last_tab_closes_the_window`; App: `session` |  |
+
+## file-preview (rich previews)
+
+| Scenario | Passed | Open |
+|---|---|---|
+| Small icon | Test: `Small_icon_fills_the_space_and_is_sharp` |  |
+| Pane is enlarged | Test: `Image_is_requested_again_when_there_is_clearly_more_space` |  |
+| Drawing close to the pane color | Test: `Background_only_if_the_drawing_would_be_invisible`; pictures in light and dark |  |
+| Damaged SVG | Test: `Damaged`, `Message_of_a_plugin` |  |
+| Source file | Test: `Source_code`, `Source_file_has_colors_and_follows_the_theme_without_a_new_request` |  |
+| File recognized by name | Test: `Source_code` |  |
+| Unknown language | Test: `Nothing_to_color` |  |
+| Coloring takes too long | Test: `Used_up_budget_gives_no_colors_and_does_not_block_the_next_one`, `One_very_long_line_ends_in_time` |  |
+| Theme changes during a preview | Test: `Source_file_has_colors_and_follows_the_theme_without_a_new_request`, `Theme_change_keeps_the_page`; by hand |  |
+| Contrast theme | Test: `Contrast_themes_have_one_color`; pictures in contrast |  |
+| Project description | Test: `Every_kind_of_block`, `Elements`; pictures in light, dark and contrast |  |
+| Code block with a language | Test: `Every_kind_of_block`, `Names_in_documents` |  |
+| Copy from the page | Test: `Selecting_and_copying` |  |
+| Embedded HTML | Test: `Html` |  |
+| Very long page | Test: `Long_page_is_cut_between_blocks`, `Shortened_page_has_a_note` |  |
+| Web link | Test: `Web_link_with_the_mouse`, `Links_with_the_keyboard`; by hand |  |
+| Address is visible | Test: `Web_link_with_the_mouse`, `Real_address` |  |
+| Link to a local file | Test: `Links_to_local_files_only_show_them` |  |
+| Link to a heading | Test: `Link_to_a_heading` |  |
+| Missing target or other kind of link | Test: `Other_links_do_nothing` |  |
+| Picture from the internet | Test: `Every_kind_of_block`, `Refused_pictures_are_never_opened` |  |
+| Picture next to the file | Test: `Picture_beside_the_page`, `Pictures_beside_the_file` |  |
+| Path to another computer | Test: `Only_relative_paths`, `Refused_pictures_are_never_opened`, `Nothing_outside_of_the_file_is_touched` |  |
+| SVG with external content | Test: `Nothing_outside_of_the_file_is_touched` |  |
+| Senseless or endless data | Test: `Harmful_data_of_a_plugin_is_made_harmless`, `Senseless_data`, `Broken_description_of_a_plugin_affects_nobody` |  |
+| Large results | Test: `Very_long_page_is_built_in_steps_and_limited`, `Table`; App: `preview-speed`, `preview-keys` |  |
+| Consistent display | Test: `Text_follows_the_selection` |  |
+| Consistent colors | Test: `Source_file_has_colors_and_follows_the_theme_without_a_new_request` |  |
+| Contract crosses a process boundary | Test: `Every_block_survives_the_conversion_to_bytes` |  |
+
+## git-repository, git-commands and tabs-and-windows (added with the rich previews)
+
+| Scenario | Passed | Open |
+|---|---|---|
+| Repository on GitHub | Test: `Origin_is_shown_and_opens_in_the_browser`, `Website_of_a_remote`; by hand |  |
+| Origin without a website | Test: `Website_of_a_remote` |  |
+| No origin | Test: `Origin_is_shown_and_opens_in_the_browser` |  |
+| Unexpected error | Test: `Command_ends_with_a_message_after_an_unexpected_error` |  |
+| Error after a click | Test: `Errors_are_shown_and_written_until_there_are_too_many`; App: `old-settings`, with the error still in the program |  |
+| Settings of an earlier version | Test: `Entries_an_earlier_version_did_not_have_get_their_defaults`; App: `old-settings` |  |

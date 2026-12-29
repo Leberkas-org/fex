@@ -21,9 +21,12 @@ namespace Fex.App.Panes;
 public sealed class PreviewPane : Border, IDisposable
 {
     /// <summary>Every cell of a table is a control, so tables have to end somewhere.</summary>
-    private const int MaxRows = 200, MaxColumns = 30;
+    private const int MaxRows = 200, MaxColumns = 30, MaxProperties = 200;
 
-    private static readonly FontFamily CodeFont = new("Cascadia Mono, Consolas");
+    /// <summary>Rows that are added at once. A whole table would block the window.</summary>
+    private const int RowsPerStep = 3;
+
+    private const double ImageMargin = 12;
 
     private readonly IPreviewSession _session;
     private readonly ContentControl _content = new()
@@ -35,8 +38,8 @@ public sealed class PreviewPane : Border, IDisposable
     private readonly DispatcherTimer _slow;
     private (string Path, DateTime Modified, long Size)? _file;
     private PreviewRequest? _request;
-    private Bitmap? _bitmap;
-    private bool _isScaledDown;
+    private IDisposable? _shown;
+    private bool _isScaledDown, _isScalable;
 
     public PreviewPane(PreviewService previews, Action<Action> post)
     {
@@ -53,11 +56,22 @@ public sealed class PreviewPane : Border, IDisposable
         BorderThickness = new Thickness(1, 0, 0, 0);
         this.Themed(BackgroundProperty, "Content").Themed(BorderBrushProperty, "Line");
         AutomationProperties.SetName(this, "Preview");
+        ActualThemeVariantChanged += (_, _) =>
+        {
+            // Its background depends on the theme.
+            if (_isScalable && _request is { } request)
+                Request(request.Path);
+        };
         Child = new DockPanel { Children = { _note, _content } };
         ShowMessage(Neutral);
     }
 
+    /// <summary>The user follows a link in a document. With the path of the document and the address as it is in there.</summary>
+    public event Action<string, string>? LinkActivated;
+
     internal const string Neutral = "Select a file to preview.";
+
+    private const string CannotPreview = "This file can't be previewed.";
 
     internal Control? Shown => _content.Content as Control;
 
@@ -92,10 +106,11 @@ public sealed class PreviewPane : Border, IDisposable
     private void Request(string path)
     {
         var scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+        var space = Space(Bounds.Size);
         _request = new PreviewRequest(
             path,
-            (int)(Math.Max(Bounds.Width, 200) * scaling),
-            (int)(Math.Max(Bounds.Height, 200) * scaling),
+            (int)(space.Width * scaling),
+            (int)(space.Height * scaling),
             scaling,
             ActualThemeVariant == ThemeVariant.Dark);
         if (Shown is null)
@@ -103,12 +118,29 @@ public sealed class PreviewPane : Border, IDisposable
         _session.Show(_request);
     }
 
+    /// <summary>What an image can use: without its margin and the note below.</summary>
+    private static Size Space(Size pane) =>
+        new(Math.Max(pane.Width - 2 * ImageMargin - 1, 200), Math.Max(pane.Height - 2 * ImageMargin - 28, 200));
+
     private void OnUpdate(PreviewUpdate update)
     {
         // It may have been on its way while another file was selected.
         if (!ReferenceEquals(update.Request, _request))
             return;
         _slow.Stop();
+        try
+        {
+            Show(update);
+        }
+        catch (Exception)
+        {
+            // The data comes from a plugin. Whatever is wrong with it means the same to the user.
+            ShowMessage(CannotPreview);
+        }
+    }
+
+    private void Show(PreviewUpdate update)
+    {
         switch (update)
         {
             case { Status: PreviewStatus.Unsupported }:
@@ -126,6 +158,9 @@ public sealed class PreviewPane : Border, IDisposable
             case { Result: PreviewResult.Table table }:
                 ShowTable(table);
                 break;
+            case { Result: PreviewResult.Document document }:
+                ShowDocument(document, update.Request.Path);
+                break;
             case { Result: PreviewResult.Properties properties }:
                 ShowProperties(properties);
                 break;
@@ -142,9 +177,9 @@ public sealed class PreviewPane : Border, IDisposable
         _content.Content = control;
         _note.Text = note;
         _note.IsVisible = note is not null;
-        _isScaledDown = false;
-        _bitmap?.Dispose();
-        _bitmap = null;
+        _isScaledDown = _isScalable = false;
+        _shown?.Dispose();
+        _shown = null;
     }
 
     private void ShowMessage(string message) => Set(new TextBlock
@@ -159,42 +194,79 @@ public sealed class PreviewPane : Border, IDisposable
 
     private void ShowText(PreviewResult.Text text)
     {
+        var note = text.IsShortened ? "Only the beginning of the file is shown." : null;
+        if (text.Spans is { Count: > 0 } spans)
+        {
+            Set(
+                new ScrollViewer
+                {
+                    Content = new CodeView(text.Content, spans, new Thickness(12, 8)),
+                    HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                },
+                note);
+            return;
+        }
+
         var block = new SelectableTextBlock
         {
             Text = text.Content,
-            FontFamily = CodeFont,
+            FontFamily = CodeView.Font,
             FontSize = 12,
             Padding = new Thickness(12, 8),
             TextWrapping = TextWrapping.Wrap,
         }.Themed(TextBlock.ForegroundProperty, "Text");
         Set(
             new ScrollViewer { Content = block, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled },
-            text.IsShortened ? "Only the beginning of the file is shown." : null);
+            note);
     }
 
     private void ShowImage(PreviewResult.Image image)
     {
-        // The data comes from a plugin, and wrong sizes would read foreign memory.
-        if (image.Format != PreviewPixelFormat.Bgra32Premultiplied || image.Width <= 0 || image.Height <= 0
-            || image.Stride < image.Width * 4L || image.Pixels.LongLength < (long)image.Stride * image.Height)
+        if (ToBitmap(image) is not { } bitmap)
         {
-            ShowMessage("This file can't be previewed.");
+            ShowMessage(CannotPreview);
             return;
         }
 
-        var bitmap = ImageCache.ToBitmap(new PixelImage(image.Width, image.Height, WithoutPadding(image)));
         Set(
             new Image
             {
                 Source = bitmap,
-                Margin = new Thickness(12),
+                Margin = new Thickness(ImageMargin),
                 Stretch = Stretch.Uniform,
-                StretchDirection = StretchDirection.DownOnly,
+                StretchDirection = image.IsScalable ? StretchDirection.Both : StretchDirection.DownOnly,
             },
             $"{image.OriginalWidth} x {image.OriginalHeight}");
-        _bitmap = bitmap;
+        _shown = bitmap;
         _isScaledDown = image.Width < image.OriginalWidth;
+        _isScalable = image.IsScalable;
     }
+
+    private void ShowDocument(PreviewResult.Document document, string path)
+    {
+        const string shortened = "Only the beginning of the file is shown.";
+        var view = new DocumentView(document);
+        view.Failed += () =>
+        {
+            if (ReferenceEquals(Shown, view))
+                ShowMessage(CannotPreview);
+        };
+        view.LinkActivated += address => LinkActivated?.Invoke(path, address);
+        Set(view, view.IsShortened ? shortened : null);
+        _shown = view;
+        view.Completed += () =>
+        {
+            if (view.IsShortened && ReferenceEquals(Shown, view))
+                (_note.Text, _note.IsVisible) = (shortened, true);
+        };
+    }
+
+    /// <summary>Null for wrong data, which can come from a plugin. Wrong sizes would read foreign memory.</summary>
+    internal static Bitmap? ToBitmap(PreviewResult.Image image) =>
+        image.Format != PreviewPixelFormat.Bgra32Premultiplied || image.Width <= 0 || image.Height <= 0
+            || image.Stride < image.Width * 4L || image.Pixels.LongLength < (long)image.Stride * image.Height
+            ? null
+            : ImageCache.ToBitmap(new PixelImage(image.Width, image.Height, WithoutPadding(image)));
 
     private static byte[] WithoutPadding(PreviewResult.Image image)
     {
@@ -218,18 +290,28 @@ public sealed class PreviewPane : Border, IDisposable
             Add(table.Columns[x], x, 0, FontWeight.SemiBold);
         }
 
-        for (var y = 0; y <= rows; y++)
+        for (var row = 0; row <= rows; row++)
             grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-        for (var y = 0; y < rows; y++)
-        {
-            for (var x = 0; x < Math.Min(columns, table.Rows[y].Count); x++)
-                Add(table.Rows[y][x], x, y + 1, FontWeight.Normal);
-        }
 
         var isShortened = table.IsShortened || columns < table.Columns.Count || rows < table.Rows.Count;
-        Set(
-            new ScrollViewer { Content = grid, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto },
-            isShortened ? "Only a part of the table is shown." : null);
+        var view = new ScrollViewer { Content = grid, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
+        Set(view, isShortened ? "Only a part of the table is shown." : null);
+        var y = 0;
+        AddRows();
+
+        void AddRows()
+        {
+            if (!ReferenceEquals(Shown, view))
+                return;
+            for (var end = Math.Min(rows, y + RowsPerStep); y < end; y++)
+            {
+                for (var x = 0; x < Math.Min(columns, table.Rows[y].Count); x++)
+                    Add(table.Rows[y][x], x, y + 1, FontWeight.Normal);
+            }
+
+            if (y < rows)
+                Dispatcher.UIThread.Post(AddRows, DispatcherPriority.Background);
+        }
 
         void Add(string text, int column, int row, FontWeight weight)
         {
@@ -251,7 +333,7 @@ public sealed class PreviewPane : Border, IDisposable
     private void ShowProperties(PreviewResult.Properties properties)
     {
         var list = new StackPanel { Margin = new Thickness(16, 12), Spacing = 10 };
-        foreach (var (name, value) in properties.Items)
+        foreach (var (name, value) in properties.Items.Take(MaxProperties))
         {
             list.Children.Add(new StackPanel
             {
@@ -267,12 +349,13 @@ public sealed class PreviewPane : Border, IDisposable
         Set(new ScrollViewer { Content = list });
     }
 
-    /// <summary>Loads a scaled image again when there is clearly more space for it.</summary>
+    /// <summary>Loads a scaled or scalable image again when there is clearly more space for it.</summary>
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
         base.OnSizeChanged(e);
-        if (_isScaledDown && _request is { } request
-            && (e.NewSize.Width * request.Scaling > request.Width * 1.2 || e.NewSize.Height * request.Scaling > request.Height * 1.2))
+        var space = Space(e.NewSize);
+        if ((_isScaledDown || _isScalable) && _request is { } request
+            && (space.Width * request.Scaling > request.Width * 1.2 || space.Height * request.Scaling > request.Height * 1.2))
             Request(request.Path);
     }
 

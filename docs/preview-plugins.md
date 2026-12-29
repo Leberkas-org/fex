@@ -48,6 +48,17 @@ public sealed class CsvPreviewPlugin : IPreviewPlugin
 - The plugin with the highest priority is asked first. If it returns `NotSupported`, the next one is asked.
 - `Failed` ends the search and shows its message to the user.
 
+## Results
+
+- `Text`: plain text, and optional spans for source code. A span says what a part is, such as a keyword. fex chooses the colors.
+- `Image`: pixels. With `IsScalable`, fex asks for a new image when there is more space or the theme changes.
+- `Table` and `Properties`: plain texts.
+- `Document`: a formatted page of headings, paragraphs, lists, quotes, code, tables, pictures and lines. Links contain the address as it is in the file. fex opens only websites, and shows local files in their folder.
+
+fex copies the result on the thread of the plugin, leaves out what makes no sense, such as spans outside of the text, and shortens what is too long. An exception becomes a message in the pane.
+
+A plugin runs in the process of fex. A crash in native code or a full stack therefore still ends fex. A plugin with such a risk should run its work in a process of its own.
+
 ## Rules
 
 - Open files so that others can still change, rename and delete them: `FileShare.ReadWrite | FileShare.Delete`.
@@ -57,6 +68,7 @@ public sealed class CsvPreviewPlugin : IPreviewPlugin
 - Calls come from background threads and can overlap.
 - Return only as much as makes sense in a preview, and set `IsShortened` if something is missing.
 - Scale images to the requested size, which is given in physical pixels.
+- Load nothing from the internet or another computer, whatever the file asks for. `RelativeReference.Resolve` finds files beside a document and refuses everything else.
 
 ## Rules for a proxy
 

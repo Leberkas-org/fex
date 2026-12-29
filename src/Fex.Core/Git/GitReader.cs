@@ -207,9 +207,20 @@ internal static class GitReader
     /// <summary>Everything that differs from the last commit, whether it is staged or not.</summary>
     public static async Task<IReadOnlyList<GitChange>> ReadChanges(GitContext git, CancellationToken cancellation)
     {
-        var fields = (await Ask(git,
-            ["status", "--porcelain=v2", "-z", "--untracked-files=all", "--ignore-submodules=dirty", "--find-renames"],
-            cancellation)).Split('\0');
+        string[] arguments = ["status", "--porcelain=v2", "-z", "--untracked-files=all", "--ignore-submodules=dirty", "--find-renames"];
+        string output;
+        try
+        {
+            output = await Ask(git, arguments, cancellation);
+        }
+        catch (GitException)
+        {
+            // While another program commits, Windows hides the file of the branch for a moment, and git believes there are no commits.
+            await Task.Delay(100, cancellation);
+            output = await Ask(git, arguments, cancellation);
+        }
+
+        var fields = output.Split('\0');
         var changes = new SortedDictionary<string, GitChange>(StringComparer.Ordinal);
         for (var i = 0; i < fields.Length; i++)
         {

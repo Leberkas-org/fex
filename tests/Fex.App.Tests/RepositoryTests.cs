@@ -581,6 +581,26 @@ public sealed class RepositoryCommandTests : RepositoryTestBase
         await create;
     }
 
+    [AvaloniaFact]
+    public async Task Origin_is_shown_and_opens_in_the_browser()
+    {
+        Git.Init().Commit("a");
+        var window = await OpenRepo();
+        Click(window.CommandBar.Branch);
+        Assert.Null(window.CommandBar.OpenMenu!.Origin);
+
+        Git.Git(Git.Repo, "remote", "add", "origin", "git@github.com:Some-org/fex.git");
+        await Until(window, s => s.Origin is not null, "origin");
+        Click(window.CommandBar.Branch);
+        var origin = window.CommandBar.OpenMenu!.Origin!;
+        Assert.Contains("github.com/Some-org/fex", Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(origin).OfType<TextBlock>().Select(t => t.Text));
+        Click(origin);
+
+        await WaitFor(() => Shell.Websites.Count == 1, "the website");
+        Assert.Equal("https://github.com/Some-org/fex", Shell.Websites[0].AbsoluteUri);
+        Assert.Null(window.CommandBar.OpenMenu);
+    }
+
     // Pull
 
     [AvaloniaFact]

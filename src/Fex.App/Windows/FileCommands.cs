@@ -51,6 +51,15 @@ public sealed class FileCommands(AppServices services, ExplorerWindow window, Fi
             tab.ShowError($"'{file.Name}' could not be opened. {error}");
     }
 
+    /// <summary>Opens the shown folder, whatever is selected in it.</summary>
+    public async Task OpenInEditor()
+    {
+        if (Tab is not { } tab || Folder is not { } folder || services.Editor.Program is not { } program)
+            return;
+        if (await services.Shell.Editor.Open(program, folder.Path) is { } error)
+            tab.ShowError($"'{folder.DisplayName}' could not be opened in VS Code. {error}");
+    }
+
     public void Rename()
     {
         if (Tab is not { } tab || !CanChangeSelected)

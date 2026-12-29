@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using Fex.App.Services;
 using Fex.App.Tabs;
 using Fex.App.Windows;
+using Fex.Core.Folders;
 using Fex.Core.Locations;
 using Fex.Core.Settings;
 using Fex.Core.Shell;
@@ -17,7 +18,8 @@ namespace Fex.App.Tests;
 /// The whole app on a temporary folder, with real file operations inside of that folder only and nothing else that would
 /// reach the user: no menus, no started programs, and a clipboard of its own.
 /// </summary>
-public sealed class TestShell : IDisposable, IShellLauncher, IShellMenu, IFileClipboard, IFileDragSource, IFileOperationRunner
+public sealed class TestShell : IDisposable, IShellLauncher, IShellMenu, IFileClipboard, IFileDragSource, IFileOperationRunner,
+    IExternalEditor
 {
     private readonly TempFolder _settingsFolder = new();
     private readonly TestAreaGuard _runner;
@@ -33,8 +35,8 @@ public sealed class TestShell : IDisposable, IShellLauncher, IShellMenu, IFileCl
     }
 
     private AppServices Start() => new(
-        new ShellServices(new ShellImages(), this, this, this, this, this, new ShellTypeNames(), new ExplorerNameComparer()),
-        new SettingsStore(_settingsFolder.Path, () => [Temp.Path]), _settingsFolder.Path,
+        new ShellServices(new ShellImages(), this, this, this, this, this, new ShellTypeNames(), this, new ExplorerNameComparer()),
+        new SettingsStore(_settingsFolder.Path, () => [Temp.Path]), _settingsFolder.Path, Defaults,
         action => Dispatcher.UIThread.Post(action), reader => Reader = new GatedReader(reader), _git.Environment, Web);
 
     /// <summary>The app ends and starts again, but opens no window yet.</summary>
@@ -62,7 +64,22 @@ public sealed class TestShell : IDisposable, IShellLauncher, IShellMenu, IFileCl
 
     public GatedReader Reader { get; private set; } = null!;
 
+    /// <summary>Folders Quick access starts with. Changed ones count after a restart.</summary>
+    public DefaultPins Defaults { get; set; } = DefaultPins.None;
+
     public List<string> Opened { get; } = [];
+
+    /// <summary>Where VS Code is installed. Null if it is not.</summary>
+    public volatile string? EditorProgram;
+
+    /// <summary>What a search for it waits for.</summary>
+    public ManualResetEventSlim? EditorGate { get; set; }
+
+    public int EditorSearches;
+
+    public string? EditorError { get; set; }
+
+    public List<(string Program, string Folder)> EditorOpened { get; } = [];
 
     public List<FileOperationRequest> Requests { get; } = [];
 
@@ -137,6 +154,28 @@ public sealed class TestShell : IDisposable, IShellLauncher, IShellMenu, IFileCl
     {
         Opened.Add(path);
         return Task.FromResult<string?>(null);
+    }
+
+    /// <summary>What the browser would show.</summary>
+    public List<Uri> Websites { get; } = [];
+
+    Task<string?> IShellLauncher.OpenWebsite(Uri address)
+    {
+        Websites.Add(address);
+        return Task.FromResult<string?>(null);
+    }
+
+    string? IExternalEditor.Find()
+    {
+        Interlocked.Increment(ref EditorSearches);
+        EditorGate?.Wait(TimeSpan.FromSeconds(20));
+        return EditorProgram;
+    }
+
+    Task<string?> IExternalEditor.Open(string program, string folder)
+    {
+        EditorOpened.Add((program, folder));
+        return Task.FromResult(EditorError);
     }
 
     Task IShellLauncher.ShowProperties(IReadOnlyList<string> paths, nint window)

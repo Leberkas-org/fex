@@ -4,6 +4,7 @@ using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Avalonia.Platform;
 using Avalonia.Styling;
+using Fex.Previews;
 
 namespace Fex.App.Services;
 
@@ -41,14 +42,22 @@ public sealed partial class Palette
     public IBrush Accent { get; private set; } = Brushes.Blue;
     public IBrush Error { get; private set; } = Brushes.Red;
 
+    /// <summary>Links in documents. The accent color could be too close to the background.</summary>
+    public IBrush Link { get; private set; } = Brushes.Blue;
+
     /// <summary>Text on <see cref="Accent"/>.</summary>
     public IBrush AccentText { get; private set; } = Brushes.White;
 
     /// <summary>Lines of a commit graph. They repeat if there are more lanes.</summary>
     public IReadOnlyList<IBrush> Lanes { get; private set; } = [Brushes.Blue];
 
+    /// <summary>For source code, in the order of <see cref="CodeStyle"/>.</summary>
+    private IReadOnlyList<IBrush> _code = [];
+
     /// <summary>In contrast themes, states are shown with borders because colors are not enough.</summary>
     public bool IsContrast { get; private set; }
+
+    public IBrush CodeBrush(CodeStyle style) => (int)style >= 0 && (int)style < _code.Count ? _code[(int)style] : Text;
 
     public static void Start(Application app)
     {
@@ -97,7 +106,13 @@ public sealed partial class Palette
         SelectedText = Text;
         Accent = new ImmutableSolidColorBrush(accent);
         Error = Brush(0xFFC42B1C);
+        Link = Brush(0xFF005A9E);
         Lanes = [Brush(0xFF0067C0), Brush(0xFFB14A00), Brush(0xFF287A3C), Brush(0xFF8A3FB0)];
+        _code =
+        [
+            Brush(0xFF0000E0), Brush(0xFFA31515), Brush(0xFF9A4800), Brush(0xFF287A28),
+            Brush(0xFF1B6B85), Brush(0xFF74531F), Brush(0xFF800000), Brush(0xFF0451A5),
+        ];
         AccentText = TextOn(accent);
     }
 
@@ -117,13 +132,19 @@ public sealed partial class Palette
         SelectedText = Text;
         Accent = new ImmutableSolidColorBrush(accent);
         Error = Brush(0xFFFF99A4);
+        Link = Brush(0xFF6CB0EA);
         Lanes = [Brush(0xFF4CC2FF), Brush(0xFFFFB067), Brush(0xFF7FD694), Brush(0xFFD9A2F5)];
+        _code =
+        [
+            Brush(0xFF6CB0EA), Brush(0xFFDE9F85), Brush(0xFFC3DAB6), Brush(0xFF80B56C),
+            Brush(0xFF4EC9B0), Brush(0xFFDCDCAA), Brush(0xFF6CB0EA), Brush(0xFF9CDCFE),
+        ];
         AccentText = TextOn(accent);
     }
 
     private void ApplyContrast()
     {
-        const int window = 5, windowText = 8, highlight = 13, highlightText = 14, grayText = 17;
+        const int window = 5, windowText = 8, highlight = 13, highlightText = 14, grayText = 17, hotlight = 26;
         Window = Bar = Content = Input = System(window);
         Text = SecondaryText = Line = System(windowText);
         DisabledText = System(grayText);
@@ -131,7 +152,9 @@ public sealed partial class Palette
         Selected = Accent = System(highlight);
         SelectedText = AccentText = System(highlightText);
         Lanes = [Text];
+        _code = [];
         Error = Text;
+        Link = System(hotlight);
     }
 
     private void Publish()

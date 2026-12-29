@@ -1,7 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <InternalsVisibleTo Include="Fex.Previews.Tests" />
+    <PackageReference Include="Markdig" />
     <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="Svg.Skia" />
+    <PackageReference Include="TextMateSharp.Grammars" />
     <ProjectReference Include="..\Fex.Previews.Abstractions\Fex.Previews.Abstractions.csproj" />
   </ItemGroup>
 </Project>

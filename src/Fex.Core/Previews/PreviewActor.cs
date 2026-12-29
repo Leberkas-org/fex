@@ -107,12 +107,12 @@ internal sealed class PreviewActor : ReceiveActor, IWithTimers
             PreviewResult result;
             try
             {
-                result = await plugin.CreatePreview(request, token);
+                result = PreviewData.Copy(await plugin.CreatePreview(request, token));
             }
             catch (Exception)
             {
                 // Plugins may be written by anyone, and any of their exceptions means the same to the user.
-                result = new PreviewResult.Failed("This file can't be previewed.");
+                result = PreviewData.Failed;
             }
 
             _self.Tell(new Ended(call, result));

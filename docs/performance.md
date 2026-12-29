@@ -61,3 +61,22 @@ Measured with the check `git-speed` on a generated repository with 150,000 commi
 - The measures of v1 inside a repository, compared with the build before this change on the same day: start 372 ms (353 before), first
   of 100,000 files 19 ms (10), longest stall 24 ms (30). All targets still hold.
 - The program is 28.6 MB. 1.95 MB of that are for web requests, which only the profile pictures need.
+
+## Previews
+
+Measured with the check `preview-speed`, from the arrow key on, in ms. 100 ms of each time is the wait for further keys. The C# file has
+714 KB and the Markdown page 39 KB, of which the first 32 K characters are shown. 2026-12-29.
+
+| File | First preview | Later ones | Longest UI stall |
+|---|---|---|---|
+| Source code | 279 (262-279) | 230 (182-230) | 2 |
+| Markdown page, until its beginning can be read | 532 (436-532) | 551 (534-551) | 18, or 34 while a screen reader follows |
+| Drawing | 163 (144-163) | 162 (146-162) | 3 |
+
+- The times are upper limits, because the check asks the UI thread for the result, and there are only 2 or 3 measurements of each.
+- Holding the arrow key through 300 SVG, C# and Markdown files (check `preview-keys`): no stall above 22 ms.
+- With the usual settings of .NET, single garbage collections stopped the window for up to 54 ms while a page was built. They
+  are rarer but larger on a processor with a large cache. The program now collects after 4 MB, which takes less time each.
+- With this change: start 371 ms (326-424), first of 100,000 files 16 ms (13-27), longest stall while loading them 19 ms (15-26). All
+  targets still hold.
+- The program is 47.7 MB. `docs/spikes/previews.md` has the parts.

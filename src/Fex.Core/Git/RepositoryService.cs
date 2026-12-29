@@ -178,6 +178,9 @@ internal sealed class RepositoriesActor : ReceiveActor
     private readonly Dictionary<string, (IActorRef Actor, HashSet<object> Subscribers)> _repositories = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<object, string> _roots = [];
 
+    /// <summary>A repository that starts from the beginning after an error would have lost those who show it.</summary>
+    protected override SupervisorStrategy SupervisorStrategy() => new OneForOneStrategy(_ => Directive.Resume);
+
     public RepositoriesActor(RepositoryServices services)
     {
         Receive<Open>(m =>

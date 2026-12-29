@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Fex.App.Files;
 using Fex.App.Git;
+using Fex.App.Services;
 using Fex.App.Tabs;
 using Fex.App.Windows;
 using Fex.Core.Folders;
@@ -18,16 +19,18 @@ public sealed class FileCommandBar : Border
 {
     private readonly ExplorerWindow _window;
     private readonly SettingsStore _settings;
+    private readonly AppServices _services;
     private readonly Button _new, _cut, _copy, _paste, _rename, _delete;
     private readonly TextBlock _branchName = new() { FontSize = 12, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 180 };
     private readonly TextBlock _branchCounts = new() { FontSize = 12 };
     private readonly StackPanel _git;
     private readonly List<TextBlock> _gitTexts = [], _otherTexts = [];
 
-    public FileCommandBar(ExplorerWindow window, SettingsStore settings)
+    public FileCommandBar(ExplorerWindow window, AppServices services)
     {
         _window = window;
-        _settings = settings;
+        _services = services;
+        _settings = services.Settings;
         Height = 44;
         Padding = new Thickness(8, 0);
         BorderThickness = new Thickness(0, 1, 0, 1);
@@ -57,12 +60,17 @@ public sealed class FileCommandBar : Border
         _gitTexts.AddRange(new[] { Fetch, Pull, Push }.Select(TextOf));
         _git = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, IsVisible = false, Children = { Separator(), Branch, Fetch, Pull, Push } };
         DockPanel.SetDock(preview, Dock.Right);
+        Editor = Ui.IconButton("", "Open in VS Code", () => _ = _window.Files.OpenInEditor());
+        Editor.Margin = new Thickness(4, 0);
+        Editor.IsVisible = false;
+        DockPanel.SetDock(Editor, Dock.Right);
 
         Child = new DockPanel
         {
             Children =
             {
                 preview,
+                Editor,
                 new StackPanel
                 {
                     Orientation = Orientation.Horizontal,
@@ -81,6 +89,9 @@ public sealed class FileCommandBar : Border
     internal Button Pull { get; }
 
     internal Button Push { get; }
+
+    /// <summary>Hidden unless VS Code is installed.</summary>
+    internal Button Editor { get; }
 
     internal bool HasGit => _git.IsVisible;
 
@@ -168,9 +179,27 @@ public sealed class FileCommandBar : Border
     public void Update(TabViewModel tab, FileCommands files)
     {
         UpdateGit();
+        UpdateEditor(tab);
         _new.IsEnabled = _paste.IsEnabled = files.CanPaste;
         _copy.IsEnabled = tab.Selection.Count > 0;
         _cut.IsEnabled = _rename.IsEnabled = _delete.IsEnabled = files.CanChangeSelected;
+    }
+
+    private void UpdateEditor(TabViewModel tab)
+    {
+        var program = _services.Editor.Program;
+        if (program is not null && !Equals(Editor.Tag, program))
+        {
+            Editor.Tag = program;
+            var item = new FolderItem(Path.GetFileName(program), program, FileAttributes.Normal, 0, default);
+            Editor.Content = new ItemIcon(_services.Images, item) { Fallback = "\uE943" };
+        }
+
+        Editor.IsVisible = program is not null;
+        Editor.IsEnabled = tab.Location is FolderLocation;
+
+        // The style for disabled buttons only reaches text.
+        Editor.Opacity = Editor.IsEnabled ? 1 : 0.4;
     }
 
     private static Border Separator() =>

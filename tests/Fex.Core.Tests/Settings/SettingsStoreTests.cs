@@ -147,4 +147,36 @@ public sealed class SettingsStoreTests : IDisposable
 
         Assert.Equal((1, 1), (settings, pins));
     }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("{ \"HookRepositories\": null, \"Unknown\": 1 }")]
+    public void Entries_an_earlier_version_did_not_have_get_their_defaults(string content)
+    {
+        _temp.File("settings.json", content);
+
+        using var store = Open(@"C:\Users");
+
+        Assert.Equal(new AppSettings() with { Pins = store.Current.Pins, HookRepositories = store.Current.HookRepositories }, store.Current);
+        Assert.Equal([Folder(@"C:\Users")], store.Pins);
+        Assert.False(store.AreHooksApproved("X"));
+        store.ApproveHooks("X", true);
+        Assert.True(store.AreHooksApproved("X"));
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("[]")]
+    [InlineData("{ \"ShowHiddenItems\": true, \"ShowHiddenItems\": true }")]
+    [InlineData("{ \"RepositoryView\": \"Other\" }")]
+    public void Senseless_file_is_replaced_by_defaults(string content)
+    {
+        _temp.File("settings.json", content);
+        _temp.File("views.json", "{ \"Views\": [null, {}, { \"Address\": \"C:\\\\\", \"View\": {} }] }");
+
+        using var store = Open();
+
+        Assert.False(store.Current.ShowHiddenItems);
+        Assert.Equal(FolderView.Default, store.ViewOf(Folder(@"C:\")));
+    }
 }

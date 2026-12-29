@@ -8,7 +8,7 @@ public sealed class ProjectDependencyTests
 {
     [Theory]
     [InlineData("Fex.Previews.Abstractions", "")]
-    [InlineData("Fex.Previews.BuiltIn", "Fex.Previews.Abstractions,SkiaSharp")]
+    [InlineData("Fex.Previews.BuiltIn", "Fex.Previews.Abstractions,Markdig,SkiaSharp,Svg.Skia,TextMateSharp.Grammars")]
     [InlineData("Fex.Core", "Akka,Fex.Previews.Abstractions")]
     [InlineData("Fex.Windows", "Fex.Core")]
     public void Project_references_only_what_the_design_allows(string project, string allowed)

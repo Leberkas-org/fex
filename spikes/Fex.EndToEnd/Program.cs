@@ -39,6 +39,9 @@ try
         case "running": checks.Running(); break;
         case "network": checks.Network(); break;
         case "speed": checks.Speed(args[3]); break;
+        case "preview-speed": checks.PreviewSpeed(); break;
+        case "preview-keys": checks.PreviewKeys(); break;
+        case "old-settings": checks.OldSettings(); break;
         case "git": checks.Repository(); break;
         case "git-speed": checks.RepositorySpeed(args[3]); break;
         default: throw new ArgumentException(args[2]);
@@ -111,6 +114,10 @@ internal sealed class Checks(string exe, string root, string profile)
             _app.WaitForExit();
         }
 
+        // The app goes on after unexpected errors, so a check might not notice them.
+        var errors = Path.Combine(SettingsFolder, "errors.log");
+        if (System.IO.File.Exists(errors))
+            That("no unexpected errors: " + System.IO.File.ReadAllText(errors), false);
         if (Directory.Exists(SettingsFolder))
             Directory.Delete(SettingsFolder, recursive: true);
     }
@@ -198,6 +205,10 @@ internal sealed class Checks(string exe, string root, string profile)
         var (x, y) = ((int)(maximize.X + maximize.Width / 2), (int)(maximize.Y + maximize.Height / 2));
         That("Windows recognizes the maximize button, which snap layouts need",
             Win.SendMessageW(window, Win.NcHitTest, 0, (nint)(y << 16 | x & 0xFFFF)) == 9);
+
+        // Only looks: pressing it would open VS Code on the user's screen.
+        var installed = System.IO.File.Exists(@"C:\Program Files\Microsoft VS Code\Code.exe");
+        That($"VS Code is {(installed ? "" : "not ")}offered", !installed || HasButton(window, "Open in VS Code"));
 
         var controls = AutomationElement.FromHandle(window).FindAll(TreeScope.Descendants, new OrCondition(
             new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button),
@@ -564,8 +575,8 @@ internal sealed class Checks(string exe, string root, string profile)
         That("and back to its size: " + Win.PlacementOf(WindowOf("one")), Win.PlacementOf(WindowOf("one")) == placement);
 
         Win.Press(WindowOf("one"), 'T', Win.Control);
-        WindowOf("This PC");
-        Win.Press(WindowOf("This PC"), 'W', Win.Control);
+        GoTo(WindowOf("one"), FolderOf("two"));
+        Win.Press(WindowOf("two"), 'W', Win.Control);
         Win.Press(WindowOf("one"), 'W', Win.Control);
         Reopens("after closing the last tab", "This PC");
     }
@@ -774,8 +785,46 @@ internal sealed class Checks(string exe, string root, string profile)
         Click(app, "Fetch");
         That("fetching works", Wait(() => Git(repo, "branch", "-r").Contains("origin/main", StringComparison.Ordinal)));
         That("no console window appeared", !Win.Windows().Any(w => w.Class.Contains("Console", StringComparison.OrdinalIgnoreCase)));
-        Directory.Move(repo, repo + "2");
-        That("the folder can be renamed while it is open", Directory.Exists(repo + "2"));
+
+        // Git holds the folder for a moment whenever the app reads the state.
+        That("the folder can be renamed while it is open", Wait(() =>
+        {
+            try
+            {
+                Directory.Move(repo, repo + "2");
+                return true;
+            }
+            catch (IOException)
+            {
+                return false;
+            }
+        }, 3));
+    }
+
+    /// <summary>A settings file of an earlier version, without the entries that came later.</summary>
+    public void OldSettings()
+    {
+        System.IO.File.WriteAllText(GitSettings, "[user]\nname = Sam Example\nemail = sam@example.com\n[init]\ndefaultBranch = main\n");
+        var repo = Path.Combine(root, "repository");
+        Directory.CreateDirectory(repo);
+        Git(repo, "init", "-q");
+        Git(repo, "commit", "-q", "--allow-empty", "-m", "first");
+        Directory.CreateDirectory(SettingsFolder);
+        System.IO.File.WriteAllText(Path.Combine(SettingsFolder, "settings.json"), "{\"HookRepositories\":null,\"ShowExtensions\":true}");
+
+        var app = Start(repo);
+        That("the branch is shown", HasButton(app, "Branch main"));
+
+        // Not through its automation, because that would catch errors as well.
+        Find(app, ControlType.Button, n => n == "Branch main")!.SetFocus();
+        Win.Press(app, 0x20);
+        Thread.Sleep(1000);
+        That("the app is still running", !_app!.HasExited);
+        var log = Path.Combine(SettingsFolder, "errors.log");
+        That("there was no error", !System.IO.File.Exists(log));
+        if (System.IO.File.Exists(log))
+            Console.WriteLine(System.IO.File.ReadAllText(log)[..400]);
+        That("the window answers", Win.Delay(app) < 1000 && Shows(app, "repository"));
     }
 
     public void RepositorySpeed(string repo)
@@ -852,5 +901,181 @@ internal sealed class Checks(string exe, string root, string profile)
     {
         times.Sort();
         Console.WriteLine($"{what}: median {times[times.Count / 2]:0.0} ms, range {times[0]:0.0} to {times[^1]:0.0}");
+    }
+
+    // Previews
+
+    private static readonly string SourceFolder = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
+
+    private const string Drawing = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 60'><rect width='90' height='60' fill='teal'/><circle cx='45' cy='30' r='20' fill='gold'/></svg>";
+
+    /// <summary>Real source code and real pages, longer than what a preview shows.</summary>
+    private static (string Code, string Page) LongTexts()
+    {
+        string All(string folder, string pattern) => string.Join("\n\n", Directory.EnumerateFiles(Path.Combine(SourceFolder, folder), pattern, SearchOption.AllDirectories)
+            .Where(f => !f.Contains("\\obj\\") && !f.Contains("\\bin\\")).Order(StringComparer.Ordinal).Select(System.IO.File.ReadAllText));
+        return (All("src", "*.cs"), All("docs", "*.md"));
+    }
+
+    private void ShowPreviews()
+    {
+        Directory.CreateDirectory(SettingsFolder);
+        System.IO.File.WriteAllText(Path.Combine(SettingsFolder, "settings.json"), "{\"ShowPreviewPane\":true,\"PreviewPaneWidth\":450}");
+    }
+
+    private static bool ShowsCode(nint window, string beginning) => Find(window, ControlType.Document, _ => true) is { } code
+        && code.TryGetCurrentPattern(ValuePattern.Pattern, out var value) && ((ValuePattern)value).Current.Value.StartsWith(beginning, StringComparison.Ordinal);
+
+    private static bool ShowsText(nint window, string heading) => AutomationElement.FromHandle(window)
+        .FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.NameProperty, heading)) is not null;
+
+    public void PreviewSpeed()
+    {
+        var (code, page) = LongTexts();
+        File("work/1.txt", "one");
+        File("work/2.cs", "// marker\n" + code);
+        File("work/3.txt", "three");
+        File("work/4.md", "# Marker\n\n" + page);
+        File("work/5.txt", "five");
+        File("work/6.svg", Drawing);
+        Console.WriteLine($"code {code.Length >> 10} KB, page {page.Length >> 10} KB");
+        var (first, later, stalls) = (new Dictionary<string, List<double>>(), new Dictionary<string, List<double>>(), new Dictionary<string, List<double>>());
+
+        // Always from the plain text before it.
+        double Next(nint window, Func<bool>? shown)
+        {
+            var watch = Stopwatch.StartNew();
+            Win.PostMessageW(window, 0x100, Down, 1);
+            if (shown is not null)
+            {
+                if (!Wait(shown))
+                    throw new InvalidOperationException("The preview does not appear.");
+                return watch.Elapsed.TotalMilliseconds;
+            }
+
+            var longest = 0.0;
+            while (watch.Elapsed.TotalSeconds < 1)
+            {
+                longest = Math.Max(longest, Win.Delay(window));
+                Thread.Sleep(1);
+            }
+
+            return longest;
+        }
+
+        for (var start = 0; start < 3; start++)
+        {
+            if (Directory.Exists(SettingsFolder))
+                Directory.Delete(SettingsFolder, recursive: true);
+            ShowPreviews();
+            var app = Start(Path.Combine(root, "work"));
+            Select(app, "1.txt");
+            Wait(() => ShowsText(app, "one"));
+
+            // The first start only measures stalls, because looking for the preview needs the UI thread as well. The last one
+            // measures them again after a program has read the pages, as a screen reader does.
+            for (var round = 0; round < start switch { 0 => 4, 1 => 1, _ => 6 }; round++)
+            {
+                var observe = start == 0 || round > 2;
+                foreach (var (name, shown) in new (string, Func<bool>)[]
+                {
+                    ("code", () => ShowsCode(app, "// marker")), ("page", () => ShowsText(app, "Marker")),
+                    ("drawing", () => Find(app, ControlType.Image, _ => true) is not null),
+                })
+                {
+                    var time = Next(app, observe ? null : shown);
+                    var list = observe ? stalls : round == 0 ? first : later;
+                    var key = observe ? name + (start > 0 ? ", with a reader" : round == 0 ? ", first" : ", later") : name;
+                    if (!list.TryGetValue(key, out var times))
+                        list[key] = times = [];
+                    times.Add(time);
+                    if (observe && start > 0 && !Wait(shown))
+                        throw new InvalidOperationException($"No preview of the {name}.");
+                    if (name != "drawing")
+                    {
+                        Win.PostMessageW(app, 0x100, Down, 1);
+                        if (start > 0)
+                            Wait(() => ShowsText(app, name == "code" ? "three" : "five"));
+                        Thread.Sleep(300);
+                    }
+                }
+
+                Win.PostMessageW(app, 0x100, Home, 1);
+                if (start > 0)
+                    Wait(() => ShowsText(app, "one"));
+                Thread.Sleep(300);
+            }
+
+            _app!.Refresh();
+            Console.WriteLine($"private memory: {_app.PrivateMemorySize64 >> 20} MB");
+            Win.PostMessageW(app, Win.Close, 0, 0);
+            _app.WaitForExit(5000);
+        }
+
+        foreach (var (name, times) in first)
+            Report($"first preview, {name}", times);
+        foreach (var (name, times) in later)
+            Report($"later preview, {name}", times);
+        foreach (var (name, times) in stalls)
+        {
+            Report($"longest stall, {name}", times);
+            That($"no stall of 50 ms, {name}", times.Max() < 50);
+        }
+    }
+
+    public void PreviewKeys()
+    {
+        var (code, page) = LongTexts();
+        const int count = 300;
+        for (var i = 1; i <= count; i++)
+        {
+            // Different texts, so that nothing can be reused.
+            var name = $"work/{i:000}";
+            if (i % 3 == 0)
+                File(name + ".md", $"# Page {i}\n\n" + page[(i * 100)..]);
+            else if (i % 3 == 1)
+                File(name + ".svg", Drawing);
+            else
+                File(name + ".cs", $"// code {i}\n" + code[(i * 100)..]);
+        }
+
+        ShowPreviews();
+        var app = Start(Path.Combine(root, "work"));
+        Select(app, "001.svg");
+        That("the drawing is shown at first", Wait(() => Find(app, ControlType.Image, _ => true) is not null));
+
+        // As fast as Windows repeats a key, and then with breaks that let every preview start.
+        var fast = new List<double>();
+        for (var i = 1; i < 200; i++)
+        {
+            Win.PostMessageW(app, 0x100, Down, 1);
+            fast.Add(Win.Delay(app));
+            Thread.Sleep(30);
+        }
+
+        var slow = new List<double>();
+        for (var i = 200; i < count; i++)
+        {
+            Win.PostMessageW(app, 0x100, Down, 1);
+            var watch = Stopwatch.StartNew();
+            while (watch.ElapsedMilliseconds < 160)
+            {
+                slow.Add(Win.Delay(app));
+                Thread.Sleep(2);
+            }
+        }
+
+        Report("stall per key, held", fast);
+        Report("stall with a break after each key", slow);
+        That("the list always answers within 50 ms", fast.Concat(slow).Max() < 50);
+        That("the last file is shown", Wait(() => ShowsText(app, "Page 300")));
+        That("the last file is selected", Items(app).Any(i => i.Current.Name == "300.md"
+            && ((SelectionItemPattern)i.GetCurrentPattern(SelectionItemPattern.Pattern)).Current.IsSelected));
+
+        // A plugin that did not end its work in time would be missing now.
+        Win.PostMessageW(app, 0x100, Up, 1);
+        That("source code is still shown", Wait(() => ShowsCode(app, "// code 299")));
+        Win.PostMessageW(app, 0x100, Up, 1);
+        That("drawings are still shown", Wait(() => Find(app, ControlType.Image, _ => true) is not null));
     }
 }

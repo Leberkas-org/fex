@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
 
 namespace Fex.Core.Settings;
@@ -9,15 +10,28 @@ public sealed class JsonFile<T>(string path, JsonTypeInfo<T> type)
 {
     public string BackupPath => path + ".bad";
 
-    /// <summary>Returns defaults if there is no file. A file that cannot be understood is kept as a backup.</summary>
+    /// <summary>
+    /// Returns defaults if there is no file, and for entries that are missing or null, because an earlier version did not have
+    /// them yet. A file that cannot be understood is kept as a backup.
+    /// </summary>
     public T Load()
     {
         try
         {
             using var stream = File.OpenRead(path);
-            return JsonSerializer.Deserialize(stream, type) ?? new T();
+            var saved = JsonNode.Parse(stream) as JsonObject ?? throw new JsonException("Not an object.");
+
+            // The serializer sets missing entries to null or zero instead of leaving their defaults.
+            var complete = JsonSerializer.SerializeToNode(new T(), type)!.AsObject();
+            foreach (var (name, value) in saved)
+            {
+                if (value is not null)
+                    complete[name] = value.DeepClone();
+            }
+
+            return complete.Deserialize(type) ?? new T();
         }
-        catch (JsonException)
+        catch (Exception e) when (e is JsonException or ArgumentException)
         {
             TryDo(() => File.Move(path, BackupPath, overwrite: true));
             return new T();

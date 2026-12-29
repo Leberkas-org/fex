@@ -60,16 +60,32 @@ public sealed class ShellImages : IShellImages
         return new PixelImage(width, height, pixels);
     }
 
-    /// <summary>Bitmaps without an alpha channel come back fully transparent.</summary>
-    private static void FixAlpha(byte[] pixels)
+    /// <summary>
+    /// Bitmaps without an alpha channel come back fully transparent. Icons have one, but their colors are not multiplied with
+    /// it, which shows in colors that are brighter than their alpha allows.
+    /// </summary>
+    internal static void FixAlpha(byte[] pixels)
     {
-        for (var i = 3; i < pixels.Length; i += 4)
+        var (hasAlpha, isMultiplied) = (false, true);
+        for (var i = 0; i < pixels.Length; i += 4)
         {
-            if (pixels[i] != 0)
-                return;
+            var alpha = pixels[i + 3];
+            hasAlpha |= alpha != 0;
+            isMultiplied &= pixels[i] <= alpha && pixels[i + 1] <= alpha && pixels[i + 2] <= alpha;
         }
 
-        for (var i = 3; i < pixels.Length; i += 4)
-            pixels[i] = 255;
+        if (hasAlpha && isMultiplied)
+            return;
+        for (var i = 0; i < pixels.Length; i += 4)
+        {
+            if (!hasAlpha)
+            {
+                pixels[i + 3] = 255;
+                continue;
+            }
+
+            for (var color = i; color < i + 3; color++)
+                pixels[color] = (byte)((pixels[color] * pixels[i + 3] + 127) / 255);
+        }
     }
 }

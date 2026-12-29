@@ -19,6 +19,7 @@ using Fex.Core.Git;
 using Fex.Core.Locations;
 using Fex.Core.Settings;
 using Fex.Core.Shell;
+using Fex.Previews.BuiltIn;
 
 namespace Fex.App.Windows;
 
@@ -84,9 +85,10 @@ public sealed class ExplorerWindow : Window
         Repository = new RepositoryModel(services.Repositories, services.Settings, services.Post);
         Git = new RepositoryCommands(services, this, Repository);
         _address.RepositoryEntered += address => _ = Git.Use(address);
-        _commands = new FileCommandBar(this, services.Settings);
+        _commands = new FileCommandBar(this, services);
         _activity = new ActivityBar(Repository, services.Clones);
         Preview = new PreviewPane(services.Previews, services.Post);
+        Preview.LinkActivated += (document, address) => _ = FollowLink(document, address);
         RepositoryPane = new RepositoryPane(Repository, Git, services) { IsVisible = false };
         RepositoryPane.Changes.OpenRequested += Reveal;
         _side = new Panel { Children = { Preview, RepositoryPane } };
@@ -106,6 +108,7 @@ public sealed class ExplorerWindow : Window
         Tabs.Changed += UpdateTitle;
         services.Settings.Changed += OnSettingsChanged;
         Repository.Changed += UpdateSelection;
+        services.Editor.Changed += UpdateSelection;
         ConnectList();
 
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
@@ -114,8 +117,20 @@ public sealed class ExplorerWindow : Window
         DragDrop.AddDragOverHandler(this, OnDragOver);
         DragDrop.AddDragLeaveHandler(this, (_, _) => EndDrop());
         DragDrop.AddDropHandler(this, OnDrop);
-        Opened += (_, _) => FocusList();
-        Activated += (_, _) => ShowCutItems();
+        // The search must not compete with the start, and the first activation comes before the window is shown.
+        var isOpened = false;
+        Opened += (_, _) =>
+        {
+            FocusList();
+            isOpened = true;
+            services.Editor.Start();
+        };
+        Activated += (_, _) =>
+        {
+            ShowCutItems();
+            if (isOpened)
+                services.Editor.Start();
+        };
         UpdatePreviewVisibility();
     }
 
@@ -507,7 +522,7 @@ public sealed class ExplorerWindow : Window
                 _filter.SelectAll();
                 break;
             case AppCommand.Cancel: Cancel(tab); break;
-            case AppCommand.NewTab: Tabs.Add(_services.OpenTab(Location.ThisPc)); break;
+            case AppCommand.NewTab: Tabs.Add(_services.OpenTab(tab.Location)); break;
             case AppCommand.CloseTab: CloseTab(tab); break;
             case AppCommand.NewWindow: _services.Windows.Open(tab.Location); break;
             case AppCommand.NextTab: Tabs.ActivateNeighbour(1); break;
@@ -534,7 +549,8 @@ public sealed class ExplorerWindow : Window
         var focused = FocusManager?.GetFocusedElement();
 
         // Keys for files, such as Delete, must not reach files while the user is somewhere else.
-        var isElsewhere = focused is TextBox or SelectableTextBlock || focused is Visual visual && RepositoryPane.IsVisualAncestorOf(visual);
+        var isElsewhere = focused is TextBox or SelectableTextBlock
+            || focused is Visual visual && (RepositoryPane.IsVisualAncestorOf(visual) || Preview.IsVisualAncestorOf(visual));
         var shortcut = Shortcuts.Find(e.Key, e.KeyModifiers, isElsewhere);
         if (shortcut is null)
             return;
@@ -626,9 +642,42 @@ public sealed class ExplorerWindow : Window
         var folder = Path.GetDirectoryName(path)!;
         while (!Directory.Exists(folder) && Path.GetDirectoryName(folder) is { } parent && folder.Length > state.Root.Length)
             folder = parent;
+        Reveal(tab, folder, Path.GetFileName(path));
+    }
+
+    /// <summary>
+    /// A document can come from anywhere. Its links open websites and show files in their folder, but never open a file.
+    /// </summary>
+    private async Task FollowLink(string document, string address)
+    {
+        if (_shown is not { } tab)
+            return;
+        if (DocumentLink.IsWeb(address, out var web))
+        {
+            if (await _services.Shell.Launcher.OpenWebsite(web) is { } error)
+                tab.ShowError(error);
+            return;
+        }
+
+        // The document may be on a slow network drive.
+        var (path, isFolder) = await Task.Run(() =>
+        {
+            var target = RelativeReference.Resolve(document, address);
+            return (target is not null && Path.Exists(target) ? target : null, Directory.Exists(target));
+        });
+        if (path is null || _shown != tab)
+            return;
+        if (isFolder)
+            Reveal(tab, path, null);
+        else
+            Reveal(tab, Path.GetDirectoryName(path)!, Path.GetFileName(path));
+    }
+
+    /// <param name="name">What to select there.</param>
+    private static void Reveal(TabViewModel tab, string folder, string? name)
+    {
         if (LocationParser.FromPath(folder) is not FolderLocation target)
             return;
-        var name = Path.GetFileName(path);
         if (tab.Location.Equals(target))
         {
             Select();
@@ -649,6 +698,8 @@ public sealed class ExplorerWindow : Window
 
         void Select()
         {
+            if (name is null)
+                return;
             tab.SetFilter("");
             tab.Selection.SelectWhenPresent([name]);
         }
@@ -881,6 +932,7 @@ public sealed class ExplorerWindow : Window
     {
         base.OnClosed(e);
         _services.Settings.Changed -= OnSettingsChanged;
+        _services.Editor.Changed -= UpdateSelection;
         Preview.Dispose();
         _activity.Close();
         Repository.Dispose();

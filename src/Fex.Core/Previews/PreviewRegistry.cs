@@ -6,20 +6,23 @@ namespace Fex.Core.Previews;
 public sealed class PreviewRegistry : IPreviewRegistry
 {
     private readonly Lock _lock = new();
-    private IReadOnlyList<IPreviewPlugin> _plugins = [];
+
+    /// <summary>With the information from the registration, because asking a plugin again could fail.</summary>
+    private IReadOnlyList<(IPreviewPlugin Plugin, PreviewPluginInfo Info)> _plugins = [];
 
     /// <summary>Raised after a plugin was removed, on the thread that removed it.</summary>
     public event Action<IPreviewPlugin>? Removed;
 
-    public IReadOnlyList<IPreviewPlugin> Plugins => Volatile.Read(ref _plugins);
+    public IReadOnlyList<IPreviewPlugin> Plugins => [.. Volatile.Read(ref _plugins).Select(p => p.Plugin)];
 
     public IDisposable Add(IPreviewPlugin plugin)
     {
+        var info = plugin.Info with { Extensions = [.. plugin.Info.Extensions] };
         lock (_lock)
         {
-            if (_plugins.Any(p => p.Info.Id == plugin.Info.Id))
-                throw new ArgumentException($"A plugin with the identifier '{plugin.Info.Id}' is already registered.", nameof(plugin));
-            Volatile.Write(ref _plugins, [.. _plugins, plugin]);
+            if (_plugins.Any(p => p.Info.Id == info.Id))
+                throw new ArgumentException($"A plugin with the identifier '{info.Id}' is already registered.", nameof(plugin));
+            Volatile.Write(ref _plugins, [.. _plugins, (plugin, info)]);
         }
 
         return new Registration(this, plugin);
@@ -29,9 +32,9 @@ public sealed class PreviewRegistry : IPreviewRegistry
     {
         lock (_lock)
         {
-            if (!_plugins.Contains(plugin))
+            if (_plugins.All(p => p.Plugin != plugin))
                 return;
-            Volatile.Write(ref _plugins, [.. _plugins.Where(p => p != plugin)]);
+            Volatile.Write(ref _plugins, [.. _plugins.Where(p => p.Plugin != plugin)]);
         }
 
         Removed?.Invoke(plugin);
@@ -43,10 +46,11 @@ public sealed class PreviewRegistry : IPreviewRegistry
         var extension = Path.GetExtension(path);
         return
         [
-            .. Plugins
+            .. Volatile.Read(ref _plugins)
                 .Where(p => p.Info.Extensions.Contains(extension, StringComparer.OrdinalIgnoreCase))
                 .OrderByDescending(p => p.Info.Priority)
-                .ThenBy(p => p.Info.Id, StringComparer.Ordinal),
+                .ThenBy(p => p.Info.Id, StringComparer.Ordinal)
+                .Select(p => p.Plugin),
         ];
     }
 

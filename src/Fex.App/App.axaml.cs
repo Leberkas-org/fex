@@ -26,10 +26,12 @@ public sealed partial class App : Application
     private void Start(IClassicDesktopStyleApplicationLifetime desktop)
     {
         var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Program.Profile);
+        new ErrorGuard(folder, message => Dispatcher.UIThread.Post(() => _services?.Windows.ShowError(message))).Start(Dispatcher.UIThread);
         _services = new AppServices(
             ShellServices.ForWindows(),
             new SettingsStore(folder, KnownFolders.ForQuickAccess),
             folder,
+            KnownFolders.Defaults(),
             action => Dispatcher.UIThread.Post(action));
 
         desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;

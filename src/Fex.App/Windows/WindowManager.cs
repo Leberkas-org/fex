@@ -42,6 +42,10 @@ public sealed class WindowManager(AppServices services)
         return window;
     }
 
+    /// <summary>Shows a problem that belongs to no particular window in the one that is used.</summary>
+    internal void ShowError(string message) =>
+        (_windows.FirstOrDefault(w => w.IsActive) ?? _windows.FirstOrDefault())?.Tabs.Active?.ShowError(message);
+
     /// <summary>The open windows as they are remembered. Those without tabs are about to close.</summary>
     internal IReadOnlyList<SessionWindow> Capture() =>
     [

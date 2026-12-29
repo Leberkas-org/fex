@@ -490,4 +490,25 @@ public sealed class GitCommandTests : IDisposable, ICommandMonitor
         Assert.IsType<GitResult.Cancelled>(await clone);
         Assert.False(Path.Exists(target));
     }
+
+    [Theory]
+    [InlineData("git@github.com:Leberkas-org/fex.git", "https://github.com/Leberkas-org/fex")]
+    [InlineData("github.com:a/b", "https://github.com/a/b")]
+    [InlineData("ssh://git@example.com:2222/a/b.git/", "https://example.com/a/b")]
+    [InlineData("https://sam:secret@example.com:8443/a/b.git", "https://example.com:8443/a/b")]
+    [InlineData("http://example.com/a%20b", "http://example.com/a%20b")]
+    [InlineData("git@github-work:a/b.git", null)]
+    [InlineData("git@ssh.dev.azure.com:v3/a/b/c", null)]
+    [InlineData(@"C:\repos\a", null)]
+    [InlineData("C:/repos/a", null)]
+    [InlineData(@"\\server\share\a", null)]
+    [InlineData("file:///C:/Windows/notepad.exe", null)]
+    [InlineData("../a", null)]
+    [InlineData("ext::sh -c x", null)]
+    [InlineData("javascript:alert(1)", null)]
+    [InlineData("ms-settings://a.b/c", null)]
+    [InlineData("https://example.com", null)]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void Website_of_a_remote(string? remote, string? expected) => Assert.Equal(expected, GitAddress.WebsiteOf(remote)?.AbsoluteUri);
 }

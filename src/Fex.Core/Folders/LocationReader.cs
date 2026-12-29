@@ -20,7 +20,7 @@ public interface IPinnedFolders
 }
 
 /// <summary>Reads every kind of location the app supports.</summary>
-public sealed class LocationReader(DiskFolderReader disk, IDriveSource drives, IPinnedFolders pinned) : IFolderReader
+public sealed class LocationReader(DiskFolderReader disk, IDriveSource drives, IPinnedFolders pinned, DefaultPins defaults) : IFolderReader
 {
     public IEnumerable<IReadOnlyList<FolderItem>> Read(Location location, CancellationToken cancellation) => location switch
     {
@@ -35,7 +35,7 @@ public sealed class LocationReader(DiskFolderReader disk, IDriveSource drives, I
         // Two pinned folders can share a name, but item names must be unique.
         var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         return [.. pinned.Pins.Select(pin =>
-            FolderItem.ForFolder(pin, used.Add(pin.DisplayName) ? pin.DisplayName : $"{pin.DisplayName} ({pin.Path})"))];
+            defaults.ItemFor(pin, used.Add(pin.DisplayName) ? pin.DisplayName : $"{pin.DisplayName} ({pin.Path})"))];
     }
 
     private IEnumerable<IReadOnlyList<FolderItem>> ReadDrives(CancellationToken cancellation)

@@ -10,7 +10,7 @@ namespace Fex.App.Tests;
 /// <summary>Keyboard and mouse input through the window, as a user would give it.</summary>
 internal static class UserInput
 {
-    public static void Press(this ExplorerWindow window, Key key, RawInputModifiers modifiers = RawInputModifiers.None)
+    public static void Press(this Window window, Key key, RawInputModifiers modifiers = RawInputModifiers.None)
     {
         window.KeyPress(key, modifiers, PhysicalKey.None, null);
         window.KeyRelease(key, modifiers, PhysicalKey.None, null);

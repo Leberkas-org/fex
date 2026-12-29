@@ -7,6 +7,9 @@ namespace Fex.Core.Folders;
 /// <param name="Path">Full path of the file, folder or drive.</param>
 public record FolderItem(string Name, string Path, FileAttributes Attributes, long Size, DateTime Modified)
 {
+    /// <summary>Only set in Quick access. Everywhere else, folders look as in Windows.</summary>
+    public FolderSymbol Symbol { get; init; }
+
     public bool IsFolder => (Attributes & FileAttributes.Directory) != 0;
 
     public bool IsHidden => (Attributes & FileAttributes.Hidden) != 0;

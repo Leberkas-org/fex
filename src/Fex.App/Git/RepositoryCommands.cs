@@ -50,6 +50,13 @@ public sealed class RepositoryCommands(AppServices services, ExplorerWindow wind
             await Run(new GitCommand.Abort());
     }
 
+    public async Task OpenWebsite(Uri address)
+    {
+        var tab = window.Tabs.Active;
+        if (await services.Shell.Launcher.OpenWebsite(address) is { } error)
+            tab?.ShowError(error);
+    }
+
     internal static string OperationName(RepositoryState state, RepositoryDraft draft) => draft.IsFromPull ? "pull" : state.Operation switch
     {
         GitOperation.Rebase => "rebase",

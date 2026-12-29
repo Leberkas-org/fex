@@ -71,12 +71,17 @@ public sealed class BranchMenu : StackPanel
             new Border { Height = 1, Margin = new Thickness(0, 4) }.Themed(Border.BackgroundProperty, "Line"),
             NewBranch, Hooks, Pictures,
         ]);
+        if (state.Origin is { } origin)
+            Children.Insert(Children.IndexOf(NewBranch), Origin = OriginEntry(origin));
         ShowBranches();
     }
 
     internal TextBox Filter { get; }
 
     internal ListBox Branches { get; }
+
+    /// <summary>Null if the repository has none.</summary>
+    internal Button? Origin { get; }
 
     internal Button NewBranch { get; }
 
@@ -101,6 +106,29 @@ public sealed class BranchMenu : StackPanel
         button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         button.Padding = new Thickness(10, 7);
         AutomationProperties.SetName(button, isOn is null ? text : $"{text}, {state.Text}");
+        return button;
+    }
+
+    /// <summary>Shows where the repository comes from. A click leads there.</summary>
+    private Button OriginEntry(string origin)
+    {
+        var website = GitAddress.WebsiteOf(origin);
+        var text = website is null ? origin : website.Host + Uri.UnescapeDataString(website.AbsolutePath);
+        var icon = new TextBlock { Text = "\uE774", FontFamily = Ui.IconFont, FontSize = 14, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+        DockPanel.SetDock(icon, Dock.Left);
+        var button = Ui.FlatButton(new DockPanel { Children = { icon, new TextBlock { Text = text, TextTrimming = TextTrimming.CharacterEllipsis } } }, () =>
+        {
+            Finished?.Invoke();
+            if (website is not null)
+                _ = _commands.OpenWebsite(website);
+        });
+        button.HorizontalAlignment = HorizontalAlignment.Stretch;
+        button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        button.Padding = new Thickness(10, 7);
+        button.IsEnabled = website is not null;
+        ToolTip.SetShowOnDisabled(button, true);
+        ToolTip.SetTip(button, website is null ? $"Origin: {origin}" : $"Origin: {origin}\nOpens {website.AbsoluteUri} in the browser");
+        AutomationProperties.SetName(button, website is null ? $"Origin {text}" : $"Open origin {text} in the browser");
         return button;
     }
 

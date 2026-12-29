@@ -403,16 +403,20 @@ internal sealed class RepositoryActor : ReceiveActor, IWithTimers
         var command = _command = new object();
         _commandCancellation = CancellationTokenSource.CreateLinkedTokenSource(_end.Token);
         Publish(_state with { Running = new RunningCommand(run.Command.Title, "", CanCancel: true) });
-        var commands = new GitCommands(
-            _services.Runner, _folders, run.Answer, _services.AreHooksApproved(_folders.Root), new Monitor(_self, command),
-            _commandCancellation.Token);
-        var self = _self;
+        var (self, services, folders, token) = (_self, _services, _folders, _commandCancellation.Token);
         Task.Run(async () =>
         {
             GitResult result = new GitResult.Cancelled();
             try
             {
+                var commands = new GitCommands(
+                    services.Runner, folders, run.Answer, services.AreHooksApproved(folders.Root), new Monitor(self, command), token);
                 result = await commands.Run(run.Command);
+            }
+            catch (Exception e)
+            {
+                // Whoever started the command waits for its end, whatever happens.
+                result = new GitResult.Failed(e.Message);
             }
             finally
             {

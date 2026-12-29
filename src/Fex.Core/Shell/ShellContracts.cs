@@ -21,8 +21,24 @@ public interface IShellLauncher
     /// <returns>An error message, or null.</returns>
     Task<string?> Open(string path);
 
+    /// <summary>Shows a page in the default browser.</summary>
+    /// <param name="address">With http or https. Everything else is refused, because it could start a program.</param>
+    /// <returns>An error message, or null.</returns>
+    Task<string?> OpenWebsite(Uri address);
+
     /// <exception cref="TimeoutException">An installed program does not respond.</exception>
     Task ShowProperties(IReadOnlyList<string> paths, nint window);
+}
+
+/// <summary>The program for working on a whole folder: VS Code.</summary>
+public interface IExternalEditor
+{
+    /// <summary>Path of the installed program, or null. Reads the registry and the disk.</summary>
+    string? Find();
+
+    /// <summary>Opens a folder in the program that <see cref="Find"/> returned. It keeps running when this app ends.</summary>
+    /// <returns>An error message, or null.</returns>
+    Task<string?> Open(string program, string folder);
 }
 
 public enum FileStepKind

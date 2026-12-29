@@ -8,6 +8,8 @@
     <RootNamespace>Fex.App</RootNamespace>
     <TargetFramework>net10.0-windows10.0.22000.0</TargetFramework>
     <PublishAot>true</PublishAot>
+    <!-- Svg.Skia converts units in a way the compiler cannot check. It works, see docs/spikes/previews.md. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);IL2104</WarningsNotAsErrors>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationIcon>Assets\fex.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -28,4 +30,10 @@
     <ProjectReference Include="..\Fex.Previews.BuiltIn\Fex.Previews.BuiltIn.csproj" />
     <ProjectReference Include="..\Fex.Windows\Fex.Windows.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- 4 MB (hexadecimal) between two garbage collections. By default it is the size of the processor's cache, and on a large
+         one a single collection stops the window for 50 ms while a long preview is built. See docs/performance.md. -->
+    <IlcArg Include="--runtimeopt:GCgen0size=400000" />
+  </ItemGroup>
+
 </Project>

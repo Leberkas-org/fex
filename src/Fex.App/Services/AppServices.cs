@@ -23,6 +23,7 @@ public sealed record ShellServices(
     IFileDragSource DragSource,
     IFileOperationRunner Operations,
     IFileTypeNames TypeNames,
+    IExternalEditor Editor,
     IComparer<string> NameComparer)
 {
     public static ShellServices ForWindows()
@@ -30,7 +31,7 @@ public sealed record ShellServices(
         var menu = new ShellMenu();
         var transfer = new FileTransfer();
         return new ShellServices(
-            new ShellImages(), menu, menu, transfer, transfer, new FileOperationRunner(), new ShellTypeNames(), new ExplorerNameComparer());
+            new ShellImages(), menu, menu, transfer, transfer, new FileOperationRunner(), new ShellTypeNames(), new VsCode(), new ExplorerNameComparer());
     }
 }
 
@@ -46,27 +47,32 @@ public sealed class AppServices : IDisposable
     /// <param name="post">Runs an action on the UI thread.</param>
     /// <param name="wrapReader">Lets tests delay reading a folder.</param>
     /// <param name="folder">Where the open windows and profile pictures are remembered.</param>
+    /// <param name="defaults">Folders Quick access starts with.</param>
     /// <param name="gitEnvironment">Replaces variables for git. For tests.</param>
     /// <param name="web">Replaces the connection to Gravatar. For tests.</param>
     public AppServices(
-        ShellServices shell, SettingsStore settings, string folder, Action<Action> post, Func<IFolderReader, IFolderReader>? wrapReader = null,
-        IReadOnlyDictionary<string, string?>? gitEnvironment = null, HttpMessageHandler? web = null)
+        ShellServices shell, SettingsStore settings, string folder, DefaultPins defaults, Action<Action> post,
+        Func<IFolderReader, IFolderReader>? wrapReader = null, IReadOnlyDictionary<string, string?>? gitEnvironment = null, HttpMessageHandler? web = null)
     {
         Shell = shell;
         Settings = settings;
+        Defaults = defaults;
         Post = post;
 
         _system = ActorSystem.Create("fex", "akka.stdout-loglevel = WARNING\nakka.loglevel = WARNING");
         var drives = new SystemDrives();
-        _reader = new LocationReader(new DiskFolderReader(), drives, settings);
+        _reader = new LocationReader(new DiskFolderReader(), drives, settings, defaults);
         _reader = wrapReader?.Invoke(_reader) ?? _reader;
         _arranger = new ItemArranger(shell.NameComparer, shell.TypeNames);
         _tabs = new TabService(_system, new TabServices(
             _reader, _arranger, _threads, drives, settings, location => settings.ViewOf(location).Sort));
         Operations = new FileOperations(_system, shell.Operations);
+        Editor = new EditorSearch(shell.Editor, post);
         Images = new ImageCache(shell.Images, post);
         PreviewPlugins.Add(new TextPreviewPlugin());
         PreviewPlugins.Add(new ImagePreviewPlugin());
+        PreviewPlugins.Add(new SvgPreviewPlugin());
+        PreviewPlugins.Add(new MarkdownPreviewPlugin());
         Previews = new PreviewService(_system, PreviewPlugins, PreviewLimits.Default);
         Repositories = new RepositoryService(_system, _threads, Path.Combine(folder, "git"), settings.AreHooksApproved, gitEnvironment);
         Clones = new Clones(Repositories, post);
@@ -80,9 +86,13 @@ public sealed class AppServices : IDisposable
 
     public SettingsStore Settings { get; }
 
+    public DefaultPins Defaults { get; }
+
     public Action<Action> Post { get; }
 
     public IFileOperations Operations { get; }
+
+    public EditorSearch Editor { get; }
 
     public ImageCache Images { get; }
 

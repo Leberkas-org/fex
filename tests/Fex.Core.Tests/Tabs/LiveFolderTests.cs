@@ -20,7 +20,7 @@ public sealed class LiveFolderTests : TestKit
     {
         _settings = new SettingsStore(_settingsFolder.Path, () => [_temp.Path]);
         _tabs = new TabService(Sys, new TabServices(
-            new LocationReader(new DiskFolderReader(), new SystemDrives(), _settings),
+            new LocationReader(new DiskFolderReader(), new SystemDrives(), _settings, DefaultPins.None),
             new ItemArranger(ItemArrangerTests.Names, new ItemArrangerTests.ExtensionNames()),
             new DeviceThreads(),
             new SystemDrives(),

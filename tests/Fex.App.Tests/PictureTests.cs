@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Platform;
@@ -49,6 +50,120 @@ public sealed class PictureTests
         window.Click("notes.md");
         await TestShell.WaitFor(() => window.Preview.Message is null && window.Preview.Shown is not null);
         await Save(window, "preview");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("light")]
+    [InlineData("dark")]
+    [InlineData("contrast")]
+    public async Task SourceCode(string theme)
+    {
+        using var shell = new TestShell();
+        shell.Temp.File("Counter.cs", """
+            using System.Collections.Generic;
+
+            /// <summary>Counts things.</summary>
+            [Obsolete("Use another one")]
+            public sealed class Counter<T>(string name, int start = 42) : IDisposable where T : struct
+            {
+            	private readonly Dictionary<string, List<T?>> _items = new(StringComparer.Ordinal);
+
+                public async Task<int> Count(IEnumerable<T> items)
+                {
+                    // A comment
+                    foreach (var item in items.Where(i => !i.Equals(default(T))))
+                        if (_items.TryGetValue($"{name}: {item}\n", out var list) && list.Count > 0x1F)
+                            return await Task.FromResult(start + 1.5e3 > 7 ? 'x' : 0);
+                    return 0;
+                }
+            }
+            """);
+        shell.Services.Settings.Update(s => s with { ShowPreviewPane = true, PreviewPaneWidth = 600 });
+        Palette.Current.Apply(Theme(theme));
+        var window = await shell.Open();
+        window.Click("Counter.cs");
+        await TestShell.WaitFor(() => window.Preview.Message is null && window.Preview.Shown is not null);
+        var view = (Fex.App.Panes.CodeView)((Avalonia.Controls.ScrollViewer)window.Preview.Shown!).Content!;
+        window.UpdateLayout();
+        window.Drag(view.TranslatePoint(view.PointAt(100), window)!.Value, view.TranslatePoint(view.PointAt(230), window)!.Value);
+        await Save(window, "code-" + theme);
+        Palette.Current.Apply(new PlatformColorValues());
+    }
+
+    private static PlatformColorValues Theme(string name) => new()
+    {
+        ThemeVariant = name == "dark" ? PlatformThemeVariant.Dark : PlatformThemeVariant.Light,
+        ContrastPreference = name == "contrast" ? ColorContrastPreference.High : ColorContrastPreference.NoPreference,
+    };
+
+    [AvaloniaTheory]
+    [InlineData("light")]
+    [InlineData("dark")]
+    [InlineData("contrast")]
+    public async Task Page(string theme)
+    {
+        using var shell = new TestShell();
+        shell.Temp.File("logo.svg", File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "docs", "logo", "fex-wordmark-light.svg")));
+        shell.Temp.File("README.md", """
+            <p align="center"><img src="logo.svg" width="200" alt="fex"></p>
+
+            # A project
+
+            [![Build](https://example.com/badge.svg)](https://example.com) Some **bold**, *italic* and ~~old~~ text with `code` and
+            [a link](https://example.com) that is long enough to wrap in the pane.
+
+            ## Lists
+
+            - [x] done
+            - [ ] open
+              - nested
+            1. first
+            2. second
+
+            > A quote with **bold** text.
+
+            ```csharp
+            public int Answer => 42; // comment
+            ```
+
+            | Name  | Size | Notes          |
+            |-------|-----:|:--------------:|
+            | One   | 1    | some `code`    |
+            | Three | 300  | [link](#lists) |
+
+            ---
+
+            The end.
+            """);
+        shell.Services.Settings.Update(s => s with { ShowPreviewPane = true, PreviewPaneWidth = 480, WindowHeight = 900 });
+        Palette.Current.Apply(Theme(theme));
+        var window = await shell.Open();
+        window.Click("README.md");
+        await TestShell.WaitFor(() => window.Preview.Shown is Fex.App.Panes.DocumentView { IsComplete: true });
+        await Save(window, "page-" + theme);
+        Palette.Current.Apply(new PlatformColorValues());
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Drawings(bool dark)
+    {
+        using var shell = new TestShell();
+        var logos = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "docs", "logo");
+        foreach (var file in Directory.GetFiles(logos, "*.svg"))
+            shell.Temp.File(Path.GetFileName(file), File.ReadAllText(file));
+        shell.Services.Settings.Update(s => s with { ShowPreviewPane = true });
+        Palette.Current.Apply(new PlatformColorValues { ThemeVariant = dark ? PlatformThemeVariant.Dark : PlatformThemeVariant.Light });
+        var window = await shell.Open();
+        foreach (var name in Directory.GetFiles(logos, "*.svg").Select(f => Path.GetFileName(f)!))
+        {
+            window.Click(name);
+            await TestShell.WaitFor(() => window.Preview.Shown is Avalonia.Controls.Image, name);
+            await Save(window, $"{Path.GetFileNameWithoutExtension(name)}-{(dark ? "dark" : "light")}");
+        }
+
+        Palette.Current.Apply(new PlatformColorValues());
     }
 
     private static async Task Save(ExplorerWindow window, string name)

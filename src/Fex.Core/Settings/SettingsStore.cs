@@ -38,7 +38,9 @@ public sealed class SettingsStore : IPinnedFolders, IDisposable
 
         _pins = Parse(_settings.Pins!);
         _views = new(StringComparer.OrdinalIgnoreCase);
-        foreach (var view in _viewsFile.Load().Views)
+
+        // A file changed by hand can contain null anywhere.
+        foreach (var view in _viewsFile.Load().Views.Where(v => v is { Address: not null, View.Columns: not null }))
             _views[view.Address] = view;
     }
 

@@ -188,9 +188,11 @@ public sealed class TabViewModel : IDisposable
         {
             case TabEvent.Loading loading:
                 IsLoading = true;
-                Pending = loading.Pending;
-                if (loading.Pending is not null)
+
+                // Also repeated for a navigation that is already known, which must not remove what was reported since.
+                if (loading.Pending is not null && !loading.Pending.Equals(Pending))
                     Error = null;
+                Pending = loading.Pending;
                 StateChanged?.Invoke();
                 break;
 

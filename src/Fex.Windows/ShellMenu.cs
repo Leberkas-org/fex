@@ -66,6 +66,13 @@ public sealed class ShellMenu : IShellMenu, IShellLauncher
         });
     }
 
+    public Task<string?> OpenWebsite(Uri address)
+    {
+        if (!address.IsAbsoluteUri || (address.Scheme != Uri.UriSchemeHttp && address.Scheme != Uri.UriSchemeHttps))
+            throw new ArgumentException("Only websites can be opened.", nameof(address));
+        return Open(address.AbsoluteUri);
+    }
+
     public Task<string?> Open(string path) => ShellThread.Run("fex open", () =>
     {
         try

@@ -10,8 +10,21 @@ Defines how tabs and windows are created, closed and combined, so users can arra
 Each window SHALL hold one or more independent tabs that can be opened, closed and switched.
 
 #### Scenario: Open a new tab
-- **WHEN** the user opens a new tab
-- **THEN** a tab showing This PC is added and becomes active
+- **WHEN** the user opens a new tab with the button or Ctrl+T
+- **THEN** a tab showing the same location as the active tab is added at the end and becomes active
+
+#### Scenario: Open a new tab from a page
+- **WHEN** the active tab shows This PC or Quick access and the user opens a new tab
+- **THEN** the new tab shows the same page
+
+#### Scenario: New tab starts fresh
+- **WHEN** the active tab has history, a filter and a selection and the user opens a new tab
+- **THEN** the new tab has no history, no filter and no selection
+- **AND** the tab it was opened from is unchanged
+
+#### Scenario: Location has become unavailable
+- **WHEN** the active tab's folder can no longer be opened and the user opens a new tab
+- **THEN** the new tab shows This PC and an error naming the folder
 
 #### Scenario: Open a folder in a new tab
 - **WHEN** the user middle-clicks a folder
@@ -86,3 +99,14 @@ The system SHALL let running file operations finish after their tab or window is
 #### Scenario: Close the last window while copying
 - **WHEN** the user closes the last window while a copy is running
 - **THEN** the copy continues with its progress dialog and the app exits once it has finished
+
+### Requirement: Unexpected errors
+The app SHALL keep running after an unexpected error in one of its windows, show that it happened, and write the details to a file. It SHALL only end if such errors follow each other without a break.
+
+#### Scenario: Error after a click
+- **WHEN** a click causes an unexpected error
+- **THEN** the window shows a message with the place of the details and stays usable
+
+#### Scenario: Settings of an earlier version
+- **WHEN** the settings file lacks entries that this version knows
+- **THEN** the app uses their defaults and keeps all other settings

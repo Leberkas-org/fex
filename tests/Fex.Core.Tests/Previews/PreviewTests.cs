@@ -124,6 +124,74 @@ public sealed class PreviewTests : TestKit
         Assert.DoesNotContain("internal", Assert.IsType<PreviewResult.Failed>((await Next()).Result).Message);
     }
 
+    private sealed class Endless<T>(T item) : IReadOnlyList<T>
+    {
+        public T this[int index] => item;
+
+        public int Count => int.MaxValue;
+
+        public IEnumerator<T> GetEnumerator()
+        {
+            while (true)
+                yield return item;
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    [Fact]
+    public async Task Harmful_data_of_a_plugin_is_made_harmless()
+    {
+        DocumentBlock deep = new DocumentBlock.Line();
+        for (var i = 0; i < 100_000; i++)
+            deep = new DocumentBlock.Quote([deep]);
+        PreviewResult?[] results =
+        [
+            null,
+            new PreviewResult.Text(null!),
+            new PreviewResult.Text(new string('x', 10_000_000), Spans: new Endless<CodeSpan>(default)),
+            new PreviewResult.Image(1, 1, 4, default, null!, 1, 1),
+            new PreviewResult.Table(null!, [null!, ["a", null!]]),
+            new PreviewResult.Table(new Endless<string>("a"), new Endless<IReadOnlyList<string>>(new Endless<string>("b"))),
+            new PreviewResult.Properties([null!, new(null!, null!)]),
+            new PreviewResult.Document([null!, deep, new DocumentBlock.Paragraph(null!), new DocumentBlock.Picture(null!, null!)]),
+            new PreviewResult.Document(new Endless<DocumentBlock>(new DocumentBlock.Paragraph(new Endless<DocumentRun>(new("abc"))))),
+        ];
+        Add("a", 0, (r, _) => Task.FromResult(results[int.Parse(Path.GetFileNameWithoutExtension(r.Path))]!));
+
+        for (var i = 0; i < results.Length; i++)
+        {
+            _session.Show(File($"{i}.x"));
+            var result = (await Next()).Result;
+            Assert.NotNull(result);
+
+            // Reading all of it neither fails nor takes long, whatever it was.
+            Assert.InRange(System.Text.Json.JsonSerializer.Serialize<object>(result).Length, 1, 5_000_000);
+        }
+
+        Assert.Single(_registry.Plugins);
+    }
+
+    [Fact]
+    public async Task Broken_description_of_a_plugin_affects_nobody()
+    {
+        AddText("good");
+        var calls = 0;
+        var info = new PreviewPluginInfo("bad", "bad", [".x"], 5);
+        _registry.Add(new Changing(() => calls++ < 5 ? info : throw new InvalidOperationException()));
+
+        for (var i = 0; i < 10; i++)
+            Assert.Equal("good", await TextOf(File($"{i}.x")));
+    }
+
+    private sealed class Changing(Func<PreviewPluginInfo> info) : IPreviewPlugin
+    {
+        public PreviewPluginInfo Info => info();
+
+        public Task<PreviewResult> CreatePreview(PreviewRequest request, CancellationToken cancellationToken) =>
+            Task.FromResult<PreviewResult>(new PreviewResult.NotSupported());
+    }
+
     [Fact]
     public async Task Slow_plugin_that_can_be_cancelled_stays_available()
     {

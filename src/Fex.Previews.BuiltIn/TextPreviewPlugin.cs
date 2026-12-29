@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Fex.Previews.BuiltIn;
 
-/// <summary>Shows the beginning of text files.</summary>
+/// <summary>Shows the beginning of text files, and source code with colors.</summary>
 public sealed class TextPreviewPlugin : IPreviewPlugin
 {
     /// <summary>More would take noticeable time to lay out, and nobody reads that much in a preview.</summary>
@@ -25,11 +25,25 @@ public sealed class TextPreviewPlugin : IPreviewPlugin
         ".hcl", ".cmake", ".mk", ".tex", ".srt", ".vtt", ".diff", ".patch", ".nfo", ".lock",
     ]);
 
+    internal TimeSpan ColorBudget { get; init; } = SyntaxHighlighter.Budget;
+
     public async Task<PreviewResult> CreatePreview(PreviewRequest request, CancellationToken cancellationToken)
+    {
+        var (text, isShortened) = await Read(request.Path, cancellationToken);
+        if (text is null)
+            return new PreviewResult.Failed("This file contains binary data and can't be previewed.");
+        var spans = SyntaxHighlighter.ForFile(request.Path) is { } language
+            ? await SyntaxHighlighter.Color(text, language, cancellationToken, ColorBudget)
+            : null;
+        return new PreviewResult.Text(text, isShortened, spans is { Count: > 0 } ? spans : null);
+    }
+
+    /// <summary>The beginning of a text file. No text if it contains binary data.</summary>
+    internal static async Task<(string? Text, bool IsShortened)> Read(string path, CancellationToken cancellationToken)
     {
         byte[] bytes;
         bool isWholeFile;
-        await using (var file = PreviewFile.Open(request.Path))
+        await using (var file = PreviewFile.Open(path))
         {
             var buffer = new byte[MaxBytes + 1];
             var read = await file.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, cancellationToken);
@@ -39,13 +53,12 @@ public sealed class TextPreviewPlugin : IPreviewPlugin
 
         var text = Decode(bytes);
         if (IsBinary(text))
-            return new PreviewResult.Failed("This file contains binary data and can't be previewed.");
+            return (null, false);
         if (text.Length <= MaxCharacters)
-            return new PreviewResult.Text(text, !isWholeFile);
+            return (text, !isWholeFile);
 
         // Do not cut a character that consists of two parts.
-        var length = char.IsHighSurrogate(text[MaxCharacters - 1]) ? MaxCharacters - 1 : MaxCharacters;
-        return new PreviewResult.Text(text[..length], true);
+        return (text[..(char.IsHighSurrogate(text[MaxCharacters - 1]) ? MaxCharacters - 1 : MaxCharacters)], true);
     }
 
     private static string Decode(byte[] bytes)

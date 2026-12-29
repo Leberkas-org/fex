@@ -46,7 +46,7 @@ public sealed class TabTests : IDisposable
         var window = await OpenTabs(3);
 
         window.Press(Key.T, Ctrl);
-        Assert.Equal(Location.ThisPc, window.Tabs.Active!.Location);
+        Assert.Equal("1", window.Tabs.Active!.Location.DisplayName);
         Assert.Equal(4, window.Tabs.All.Count);
         await WaitFor(() => true);
 
@@ -55,14 +55,64 @@ public sealed class TabTests : IDisposable
         window.Press(Key.Tab, Ctrl);
         Assert.Equal("3", window.Tabs.Active.Location.DisplayName);
         window.Press(Key.W, Ctrl);
-        Assert.Equal("1 2 This PC", Names(window));
-        Assert.Equal(Location.ThisPc, window.Tabs.Active.Location);
+        Assert.Equal("1 2 1", Names(window));
+        Assert.Same(window.Tabs.All[2], window.Tabs.Active);
         await WaitFor(() => true);
 
         // The middle button closes a tab without switching to it.
         window.Click(At(window, 0), button: MouseButton.Middle);
-        Assert.Equal("2 This PC", Names(window));
-        Assert.Equal(Location.ThisPc, window.Tabs.Active.Location);
+        Assert.Equal("2 1", Names(window));
+        Assert.Same(window.Tabs.All[1], window.Tabs.Active);
+    }
+
+    [AvaloniaFact]
+    public async Task New_tab_shows_the_same_page()
+    {
+        foreach (var page in new Location[] { Location.ThisPc, Location.QuickAccess })
+        {
+            var window = await _shell.Open(page);
+            window.Press(Key.T, Ctrl);
+            await Loaded(window.Tabs.Active!, page);
+            Assert.Same(window.Tabs.All[1], window.Tabs.Active);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task New_tab_starts_fresh()
+    {
+        var folder = _shell.Temp.Folder("1");
+        _shell.Temp.File(@"1\a.txt");
+        _shell.Temp.File(@"1\b.txt");
+        var window = await _shell.Open();
+        var first = window.Tabs.Active!;
+        first.Navigate(folder);
+        await Loaded(first, folder);
+        first.SetFilter("a");
+        await ShowsItems(window, "a.txt");
+        window.Click("a.txt");
+
+        window.Press(Key.T, Ctrl);
+
+        var second = window.Tabs.Active!;
+        Assert.NotSame(first, second);
+        await Loaded(second, folder);
+        await ShowsItems(window, "a.txt", "b.txt");
+        Assert.Equal((false, "", 0), (second.CanGoBack, second.Filter, second.Selection.Count));
+        Assert.Equal((true, "a", 1), (first.CanGoBack, first.Filter, first.Selection.Count));
+    }
+
+    [AvaloniaFact]
+    public async Task New_tab_for_a_deleted_folder_shows_this_pc_and_an_error()
+    {
+        var window = await OpenTabs(1);
+
+        // The first tab must not leave the folder before the new one is opened.
+        Directory.Delete(_shell.Temp.Folder("1").Path);
+        window.Tabs.Add(_shell.Services.OpenTab(window.Tabs.Active!.Location));
+
+        await Loaded(window.Tabs.Active!, Location.ThisPc);
+        await WaitFor(() => window.ErrorText is not null, "an error");
+        Assert.Contains("1'", window.ErrorText);
     }
 
     [AvaloniaFact]
