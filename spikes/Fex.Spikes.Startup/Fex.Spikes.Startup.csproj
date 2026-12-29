@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- Set to false to build the same app without Akka for comparison. -->
+    <SpikeAkka Condition="'$(SpikeAkka)' == ''">true</SpikeAkka>
+    <DefineConstants Condition="'$(SpikeAkka)' == 'true'">$(DefineConstants);SPIKE_AKKA</DefineConstants>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Akka" Condition="'$(SpikeAkka)' == 'true'" />
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+  </ItemGroup>
+</Project>

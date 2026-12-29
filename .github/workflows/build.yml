@@ -1,0 +1,34 @@
+name: build
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet test -c Release
+
+  # Trim and AOT warnings only show up when publishing. They fail the job because warnings are errors.
+  publish-aot:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet publish src/Fex.App -c Release -r win-x64 -o artifacts/fex
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fex-win-x64
+          path: |
+            artifacts/fex
+            !artifacts/fex/*.pdb

@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- ExplorerWindowAutomationPeer needs an interface that Avalonia may change, so check it when updating Avalonia. -->
+    <AvaloniaAccessUnstablePrivateApis>true</AvaloniaAccessUnstablePrivateApis>
+    <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);AVA3001</MSBuildWarningsAsMessages>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>fex</AssemblyName>
+    <RootNamespace>Fex.App</RootNamespace>
+    <TargetFramework>net10.0-windows10.0.22000.0</TargetFramework>
+    <PublishAot>true</PublishAot>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Fex.App.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Akka" />
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <ProjectReference Include="..\Fex.Core\Fex.Core.csproj" />
+    <ProjectReference Include="..\Fex.Previews.BuiltIn\Fex.Previews.BuiltIn.csproj" />
+    <ProjectReference Include="..\Fex.Windows\Fex.Windows.csproj" />
+  </ItemGroup>
+</Project>

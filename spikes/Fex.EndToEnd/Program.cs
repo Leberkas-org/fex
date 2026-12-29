@@ -1,0 +1,605 @@
+using System.Diagnostics;
+using System.IO;
+using System.Windows.Automation;
+using Fex.Core.Shell;
+using Fex.EndToEnd;
+using Fex.Windows;
+
+// Operates the published app as a user would and checks what Windows and other programs see of it.
+// Runs only on the invisible desktop: python scripts/run-hidden.py 60 <this program> <fex.exe> <empty work folder> <check>
+// The check "clipboard" also needs --own-clipboard. Avalonia cannot open windows there, so it uses the clipboard code directly.
+if (Win.DesktopName() != "fex-hidden")
+{
+    Console.WriteLine("Start this with scripts/run-hidden.py.");
+    return 2;
+}
+
+var checks = new Checks(args[0], Path.GetFullPath(args[1]), "end-to-end-" + args[2]);
+
+// The app must not be left running if a check hangs.
+using var limit = new Timer(_ =>
+{
+    Console.WriteLine("FAILED takes too long");
+    checks.Stop();
+    Environment.Exit(1);
+}, null, TimeSpan.FromSeconds(60), Timeout.InfiniteTimeSpan);
+try
+{
+    switch (args[2])
+    {
+        case "window": checks.Window(); break;
+        case "clipboard": checks.Clipboard(); break;
+        case "dialogs": checks.Dialogs(); break;
+        case "closing": checks.Closing(); break;
+        case "menu": checks.Menu(); break;
+        case "menu-speed": checks.MenuSpeed(); break;
+        case "create": checks.Create(); break;
+        case "running": checks.Running(); break;
+        case "network": checks.Network(); break;
+        case "speed": checks.Speed(args[3]); break;
+        default: throw new ArgumentException(args[2]);
+    }
+}
+catch (Exception e)
+{
+    checks.That("runs to the end: " + e, false);
+}
+finally
+{
+    checks.Stop();
+}
+
+return checks.Failed ? 1 : 0;
+
+internal sealed class Checks(string exe, string root, string profile)
+{
+    private const int Enter = 0x0D, Escape = 0x1B, Down = 0x28, PageDown = 0x22, End = 0x23, Home = 0x24, Up = 0x26, Delete = 0x2E, F10 = 0x79;
+    private Process? _app;
+
+    public bool Failed { get; private set; }
+
+    public void That(string what, bool passed)
+    {
+        Failed |= !passed;
+        Console.WriteLine($"{(passed ? "ok    " : "FAILED")} {what}");
+    }
+
+    private static T? Wait<T>(Func<T?> get, double seconds = 10)
+    {
+        var watch = Stopwatch.StartNew();
+        while (true)
+        {
+            var value = get();
+            if (value is not null and not false || watch.Elapsed.TotalSeconds > seconds)
+                return value;
+            Thread.Sleep(5);
+        }
+    }
+
+    private Process Launch(string folder)
+    {
+        var start = new ProcessStartInfo(exe) { UseShellExecute = false };
+        start.Environment["FEX_PROFILE"] = profile;
+        start.ArgumentList.Add(folder);
+        return Process.Start(start)!;
+    }
+
+    private List<Win.Window> OwnWindows() => [.. Win.Windows().Where(w => w.Process == _app!.Id)];
+
+    private nint Start(string folder)
+    {
+        _app = Launch(folder);
+        var title = Path.GetFileName(folder) + " - fex";
+        var window = Wait(() => OwnWindows().FirstOrDefault(w => w.Title == title))
+            ?? throw new InvalidOperationException(
+                $"The window did not appear. Exited: {_app.HasExited}. There are: {string.Join("; ", Win.Windows())}");
+        Wait(() => ListOf(window.Handle) is not null);
+        return window.Handle;
+    }
+
+    public void Stop()
+    {
+        if (_app is { HasExited: false })
+        {
+            _app.Kill();
+            _app.WaitForExit();
+        }
+
+        var settings = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "fex-" + profile);
+        if (Directory.Exists(settings))
+            Directory.Delete(settings, recursive: true);
+    }
+
+    private static AutomationElement? Find(nint window, ControlType type, Func<string, bool> name) =>
+        AutomationElement.FromHandle(window)
+            .FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, type))
+            .Cast<AutomationElement>().FirstOrDefault(e => name(e.Current.Name));
+
+    private static AutomationElement? ListOf(nint window) =>
+        Find(window, ControlType.List, n => n.StartsWith("Items in ", StringComparison.Ordinal));
+
+    private static List<AutomationElement> Items(nint window) =>
+        ListOf(window) is { } list ? [.. list.FindAll(TreeScope.Children, Condition.TrueCondition).Cast<AutomationElement>()] : [];
+
+    private static string Names(nint window) => string.Join(' ', Items(window).Select(i => i.Current.Name));
+
+    private static void Select(nint window, string name)
+    {
+        var item = Wait(() => Items(window).FirstOrDefault(i => i.Current.Name == name))
+            ?? throw new InvalidOperationException($"{name} is not listed. There is: {Names(window)}");
+
+        // Each takes 2 seconds here, because Windows tries in vain to bring the invisible window to the front.
+        ((SelectionItemPattern)item.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+        item.SetFocus();
+    }
+
+    private static void Click(nint window, string button)
+    {
+        var found = Wait(() => Find(window, ControlType.Button, n => n.StartsWith(button, StringComparison.Ordinal)))
+            ?? throw new InvalidOperationException($"There is no button {button}.");
+        Wait(() => found.Current.IsEnabled);
+        ((InvokePattern)found.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+    }
+
+    private static void GoTo(nint window, string address)
+    {
+        Win.Press(window, 'L', Win.Control);
+        Win.Type(window, address);
+        Win.Press(window, Enter);
+    }
+
+    private static bool Shows(nint window, string folder) =>
+        Wait(() => ListOf(window)?.Current.Name == "Items in " + folder);
+
+    private Win.Window? Dialog(nint window, double seconds = 10) => Wait(() =>
+        OwnWindows().FirstOrDefault(w => w.Handle != window && w.Class is "#32770" or "OperationStatusWindow"), seconds);
+
+    private static string TextOf(Win.Window dialog) => string.Join(" | ", AutomationElement.FromHandle(dialog.Handle)
+        .FindAll(TreeScope.Descendants, Condition.TrueCondition).Cast<AutomationElement>()
+        .Select(e => e.Current.Name).Where(n => n.Length > 0).Distinct());
+
+    private static void Dismiss(Win.Window dialog)
+    {
+        // Windows ignores this while the dialog is still being built.
+        Thread.Sleep(500);
+        Win.PostMessageW(dialog.Handle, Win.Close, 0, 0);
+    }
+
+    private string File(string name, string content = "content")
+    {
+        var path = Path.Combine(root, name);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        System.IO.File.WriteAllText(path, content);
+        return path;
+    }
+
+    public void Window()
+    {
+        File("a.txt");
+        File("b.txt");
+        var window = Start(root);
+
+        var second = Launch(root);
+        That("a second start ends at once", second.WaitForExit(5000));
+        That("and opens a window in the running instance",
+            Wait(() => OwnWindows().Count(w => w.Title.EndsWith(" - fex", StringComparison.Ordinal)) == 2));
+
+        var maximize = Find(window, ControlType.Button, n => n == "Maximize")!.Current.BoundingRectangle;
+        var (x, y) = ((int)(maximize.X + maximize.Width / 2), (int)(maximize.Y + maximize.Height / 2));
+        That("Windows recognizes the maximize button, which snap layouts need",
+            Win.SendMessageW(window, Win.NcHitTest, 0, (nint)(y << 16 | x & 0xFFFF)) == 9);
+
+        var controls = AutomationElement.FromHandle(window).FindAll(TreeScope.Descendants, new OrCondition(
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button),
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit),
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.TabItem),
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem),
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.List))).Cast<AutomationElement>().ToList();
+        var unnamed = controls.Where(c => c.Current.Name.Length == 0).ToList();
+        That($"all {controls.Count} controls have a name for screen readers ({unnamed.Count} without: " +
+            string.Join(", ", unnamed.Select(u => u.Current.ControlType.ProgrammaticName + " " + u.Current.ClassName)) + ")", unnamed.Count == 0);
+
+        var announced = new List<string>();
+        AutomationFocusChangedEventHandler listen = (sender, _) =>
+        {
+            lock (announced)
+                announced.Add(((AutomationElement)sender).Current.Name);
+        };
+        Automation.AddAutomationFocusChangedEventHandler(listen);
+        ListOf(window)!.SetFocus();
+        Win.Press(window, Home);
+        Win.Press(window, Down);
+        Wait(() => { lock (announced) return announced.Contains("b.txt"); }, 3);
+        Automation.RemoveAutomationFocusChangedEventHandler(listen);
+        That($"moving to an item is announced ({string.Join(", ", announced)})", announced.Contains("b.txt"));
+        var item = Items(window).Single(i => i.Current.Name == "b.txt");
+        That("its selection state is exposed",
+            ((SelectionItemPattern)item.GetCurrentPattern(SelectionItemPattern.Pattern)).Current.IsSelected && item.Current.HasKeyboardFocus);
+    }
+
+    [System.Runtime.InteropServices.DllImport("ole32")] private static extern int OleInitialize(nint reserved);
+
+    public void Clipboard()
+    {
+        var file = File(@"source\a.txt");
+        var target = Directory.CreateDirectory(Path.Combine(root, "target")).FullName;
+        var thread = new Thread(() =>
+        {
+            _ = OleInitialize(0);
+
+            // The shell reads and writes the clipboard here exactly as Explorer does.
+            var transfer = new FileTransfer();
+            transfer.Set([file], cut: false);
+            That("a copied file is recognized as the app's own", transfer.IsOwn);
+            Shell(target, "Paste");
+            That("Windows pastes a file copied in the app", System.IO.File.Exists(file) && System.IO.File.Exists(Path.Combine(target, "a.txt")));
+
+            var other = File(@"other\cut.txt");
+
+            // PowerShell cannot cut from outside of a folder window, so the clipboard is filled as Windows does it.
+            var data = new System.Windows.DataObject();
+            data.SetFileDropList([other]);
+            data.SetData("Preferred DropEffect", new MemoryStream([2, 0, 0, 0]));
+            System.Windows.Clipboard.SetDataObject(data, copy: true);
+            var read = transfer.Get();
+            That($"the app reads a file cut in Windows ({read?.IsCut} {string.Join(", ", read?.Paths ?? [])})", !transfer.IsOwn && read is { IsCut: true, Paths: [var path] } && path == other);
+
+            var moved = File(@"source\moved.txt");
+            transfer.Set([moved], cut: true);
+            Shell(target, "Paste");
+            That("Windows moves a file cut in the app", !System.IO.File.Exists(moved) && System.IO.File.Exists(Path.Combine(target, "moved.txt")));
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        while (!thread.Join(10))
+        {
+        }
+    }
+
+    /// <summary>Runs a menu command of Windows itself on a file or folder.</summary>
+    private static void Shell(string path, string verb)
+    {
+        var script = $"$s = New-Object -ComObject Shell.Application; $s.Namespace('{Path.GetDirectoryName(path)}')" +
+            $".ParseName('{Path.GetFileName(path)}').InvokeVerb('{verb.ToLowerInvariant()}'); Start-Sleep 2";
+        using var process = Process.Start(new ProcessStartInfo("powershell.exe", ["-NoProfile", "-STA", "-Command", script]) { UseShellExecute = false })!;
+        process.WaitForExit(20_000);
+    }
+
+    public void Dialogs()
+    {
+        var file = File(@"source\a.txt", "new");
+        var existing = File(@"source\b.txt", "existing");
+        var target = File(@"target\a.txt", "existing");
+
+        // The app would copy through the clipboard, which belongs to the user. This is the same code without it.
+        var copy = new FileOperationRunner().Run(new FileOperationRequest(
+            [new FileStep(FileStepKind.Copy, file, Path.GetDirectoryName(target))]));
+        var conflict = Wait(() => Win.Windows().FirstOrDefault(w => w.Process == Environment.ProcessId && w.Class is "#32770" or "OperationStatusWindow"));
+        That("copying onto a file shows the Windows dialog: " + (conflict is null ? "" : TextOf(conflict)), conflict is not null);
+        That("nothing is overwritten while it is open", System.IO.File.ReadAllText(target) == "existing");
+        if (conflict is not null)
+            Dismiss(conflict);
+        That("closing it aborts and keeps the file", copy.Wait(10_000) && copy.Result.Aborted && System.IO.File.ReadAllText(target) == "existing");
+
+        var window = Start(Path.Combine(root, "source"));
+        Select(window, "a.txt");
+        Win.Press(window, 0x71);
+        Win.Press(window, 'A', Win.Control);
+        Win.Type(window, "b.txt");
+        Win.Press(window, Enter);
+        var taken = Wait(() => OwnWindows().FirstOrDefault(w => w.Title == "Rename"));
+        That("renaming to a taken name asks: " + (taken is null ? "" : TextOf(taken)), taken is not null);
+        if (taken is not null)
+            Dismiss(taken);
+        Wait(() => OwnWindows().All(w => w.Title != "Rename"));
+        That("closing the question keeps both files", System.IO.File.ReadAllText(file) == "new" && System.IO.File.ReadAllText(existing) == "existing");
+
+        // The computer's own administrative share has no Recycle Bin, like any network share.
+        GoTo(window, $@"\\localhost\{root[0]}${root[2..]}\source");
+        That("a network share opens", Wait(() => Names(window) == "a.txt b.txt"));
+        Select(window, "a.txt");
+        Click(window, "Delete");
+        var warning = Dialog(window);
+        That("deleting without a Recycle Bin asks first: " + (warning is null ? "" : TextOf(warning)), warning is not null && System.IO.File.Exists(file));
+        GoTo(window, Path.Combine(root, "source"));
+        That("the app can be used while the question is open", Shows(window, "source") && Dialog(window, 0) is not null);
+        if (warning is not null)
+            Dismiss(warning);
+        Wait(() => Dialog(window, 0) is null);
+        That("closing the question keeps the file", System.IO.File.Exists(file));
+
+        Select(window, "a.txt");
+        Click(window, "Delete");
+        That("with a Recycle Bin there is no question", Wait(() => !System.IO.File.Exists(file)) && Dialog(window, 0) is null);
+        Wait(() => Names(window) == "b.txt");
+        ListOf(window)!.SetFocus();
+        Win.Press(window, 'Z', Win.Control);
+        That("and undo brings the file back", Wait(() => System.IO.File.Exists(file)) && System.IO.File.ReadAllText(file) == "new");
+    }
+
+    public void Closing()
+    {
+        var file = File("a.txt");
+        var window = Start(root);
+        Select(window, "a.txt");
+        Win.Press(window, Delete, Win.Shift);
+        var question = Dialog(window);
+        That("Shift+Delete asks first: " + (question is null ? "" : TextOf(question)), question is not null && System.IO.File.Exists(file));
+        if (question is null)
+            return;
+
+        Win.PostMessageW(window, Win.Close, 0, 0);
+        That("the last window closes at once", Wait(() => OwnWindows().All(w => w.Handle != window), 3));
+        Thread.Sleep(2000);
+        That("the unfinished operation keeps its dialog and the app running", !_app!.HasExited && OwnWindows().Any(w => w.Handle == question.Handle));
+        Dismiss(question);
+        That("the app ends with the operation", _app.WaitForExit(10_000));
+        That("closing the question keeps the file", System.IO.File.Exists(file));
+    }
+
+    public void Menu()
+    {
+        File("a.txt");
+        var window = Start(root);
+        Select(window, "a.txt");
+        ListOf(window)!.SetFocus();
+
+        var item = Items(window).Single(i => i.Current.Name == "a.txt").Current.BoundingRectangle;
+
+        // The menu keeps its thread busy until it is closed, so the key must not wait for an answer.
+        var press = Task.Run(() => Win.Press(window, F10, Win.Shift));
+        var menu = Wait(() => OwnWindows().FirstOrDefault(w => w.Class == "#32768"));
+        That("Shift+F10 opens the Windows menu", menu is not null);
+        if (menu is null)
+            return;
+        Console.WriteLine("       with: " + TextOfMenu(menu.Handle));
+        var place = AutomationElement.FromHandle(menu.Handle).Current.BoundingRectangle;
+        That($"next to the item ({place} and {item})", place.Left >= item.Left - 1 && place.Left <= item.Right);
+
+        // The last entry is Properties.
+        Thread.Sleep(300);
+        Win.PostMessageW(window, 0x100, Up, 1);
+        Win.PostMessageW(window, 0x100, Enter, 1);
+        var properties = Dialog(window);
+        That("an entry chosen with the keyboard runs: " + properties?.Title, properties?.Title.Contains("a.txt", StringComparison.Ordinal) == true);
+        press.Wait(3000);
+        if (properties is not null)
+            Dismiss(properties);
+    }
+
+    /// <summary>Time from the menu key until the menu is visible, for new starts of the app.</summary>
+    public void MenuSpeed()
+    {
+        const int menuKey = 0x5D;
+        System.IO.Directory.CreateDirectory(Path.Combine(root, "a folder"));
+        foreach (var name in new[] { "b.txt", "c.txt", "d.txt" })
+            File(name);
+
+        foreach (var pause in new[] { 3.0, 3.0, 3.0, 0, 0 })
+        {
+            var window = Start(root);
+            Wait(() => Items(window).Any(i => i.Current.Name == "d.txt"));
+            Thread.Sleep(TimeSpan.FromSeconds(pause));
+
+            // Files first, from the last one up to the folder.
+            Win.PostMessageW(window, 0x100, End, 1);
+            var times = new List<string>();
+            var stall = 0.0;
+            foreach (var kind in new[] { "file", "file", "file", "folder" })
+            {
+                var watch = Stopwatch.StartNew();
+                Win.PostMessageW(window, 0x100, menuKey, 1);
+                Win.PostMessageW(window, 0x101, menuKey, 1);
+                var menu = Wait(() =>
+                {
+                    stall = Math.Max(stall, Win.Delay(window));
+                    return OwnWindows().FirstOrDefault(w => w.Class == "#32768");
+                });
+                times.Add($"{kind} {watch.ElapsedMilliseconds}{(menu is not null && TextOfMenu(menu.Handle).Contains("not responding", StringComparison.Ordinal) ? " (own menu)" : "")}");
+                That("the menu opens", menu is not null);
+                Thread.Sleep(200);
+                Win.PostMessageW(window, 0x100, Escape, 1);
+                Wait(() => OwnWindows().All(w => w.Class != "#32768"));
+                Win.PostMessageW(window, 0x100, Up, 1);
+                Thread.Sleep(100);
+            }
+
+            Console.WriteLine($"       {pause} s after the start, in ms: {string.Join(", ", times)}; longest stall {stall:F0}");
+            Stop();
+        }
+    }
+
+    /// <summary>Creates a file with the New submenu of the folder's own menu.</summary>
+    public void Create()
+    {
+        Directory.CreateDirectory(Path.Combine(root, "folder"));
+        var window = Start(Path.Combine(root, "folder"));
+        ListOf(window)!.SetFocus();
+        var press = Task.Run(() => Win.Press(window, F10, Win.Shift));
+        var menu = Wait(() => OwnWindows().FirstOrDefault(w => w.Class == "#32768"));
+        That("Shift+F10 opens the menu of the folder", menu is not null);
+        if (menu is null)
+            return;
+        Thread.Sleep(300);
+        That("with: " + TextOfMenu(menu.Handle), Choose(window, menu.Handle, "New"));
+        var created = Wait(() => OwnWindows().FirstOrDefault(w => w.Class == "#32768" && w.Handle != menu.Handle && Win.Entries(w.Handle).Count > 0), 5);
+        That("New opens: " + (created is null ? "" : TextOfMenu(created.Handle)), created is not null);
+        if (created is null)
+            return;
+        Thread.Sleep(300);
+        That("a text document can be chosen", Choose(window, created.Handle, "Text Document"));
+        press.Wait(5000);
+        var file = Path.Combine(root, "folder", "New Text Document.txt");
+        That("the file is created", Wait(() => System.IO.File.Exists(file)));
+        That("and its name is being edited", Wait(() => Find(window, ControlType.Edit, n => n == "Name")) is not null);
+        Win.Type(window, "mine");
+        Win.Press(window, Enter);
+        That("the typed name is used", Wait(() => Directory.GetFiles(Path.Combine(root, "folder")).Any(f => Path.GetFileName(f) == "mine.txt")));
+    }
+
+    private static string TextOfMenu(nint menu) => string.Join(" | ", Win.Entries(menu).Select(e => e.Text));
+
+    /// <summary>Moves down to an entry and presses Enter.</summary>
+    private static bool Choose(nint window, nint menu, string entry)
+    {
+        var steps = Win.Entries(menu).Count + 1;
+        while (steps-- > 0 && !Win.Entries(menu).Any(e => e.IsHighlighted && e.Text.StartsWith(entry, StringComparison.Ordinal)))
+        {
+            Win.PostMessageW(window, 0x100, Down, 1);
+            Thread.Sleep(30);
+        }
+
+        Win.PostMessageW(window, 0x100, Enter, 1);
+        return steps >= 0;
+    }
+
+    /// <summary>Closes the last window while an operation is busy, not just waiting for an answer.</summary>
+    public void Running()
+    {
+        var many = Directory.CreateDirectory(Path.Combine(root, "many")).FullName;
+        Parallel.For(0, 20_000, i => System.IO.File.WriteAllText(Path.Combine(many, i + ".txt"), ""));
+        var window = Start(root);
+        Select(window, "many");
+        Win.Press(window, Delete, Win.Shift);
+        var question = Dialog(window)!;
+        Thread.Sleep(500);
+        Win.PressFocused(question.Handle, Enter);
+        That("Yes starts deleting", Wait(() => Directory.GetFiles(many).Length < 20_000, 5));
+        Win.PostMessageW(window, Win.Close, 0, 0);
+        That("the last window closes", Wait(() => OwnWindows().All(w => w.Handle != window), 3));
+        var left = Directory.Exists(many) ? Directory.GetFiles(many).Length : 0;
+        That($"while there are still {left} files to delete and the app keeps running", left > 0 && !_app!.HasExited);
+        That("the app ends", _app!.WaitForExit(40_000));
+        That("after finishing the operation", !Directory.Exists(many));
+    }
+
+    public void Network()
+    {
+        File("a.txt");
+        var window = Start(root);
+
+        // An address reserved for documentation, where nothing answers.
+        GoTo(window, @"\\192.0.2.1\share");
+        var stop = Wait(() => Find(window, ControlType.Button, n => n == "Stop loading (Esc)"), 3);
+        That("a share that does not answer can be cancelled", stop is not null);
+        var delays = new List<double>();
+        for (var i = 0; i < 100; i++, Thread.Sleep(5))
+            delays.Add(Win.Delay(window));
+        That($"the app stays responsive meanwhile ({delays.Max():0} ms at most)", delays.Max() < 100);
+        Win.Press(window, 'N', Win.Control);
+        That("another window opens meanwhile", Wait(() => OwnWindows().Count(w => w.Title.EndsWith(" - fex", StringComparison.Ordinal)) == 2, 3));
+        if (stop is not null)
+            ((InvokePattern)stop.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        That("after cancelling the tab is where it was", Wait(() => Find(window, ControlType.Button, n => n == "Refresh (F5)") is not null, 3)
+            && Names(window) == "a.txt");
+    }
+
+    public void Speed(string bigFolder)
+    {
+        File("a.txt");
+        var (windows, starts) = (new List<double>(), new List<double>());
+        for (var i = 0; i < 15; i++)
+        {
+            var watch = Stopwatch.StartNew();
+            _app = Launch(root);
+            Win.Window? window;
+            while ((window = OwnWindows().FirstOrDefault(w => w.Title.EndsWith(" - fex", StringComparison.Ordinal))) is null && watch.Elapsed.TotalSeconds < 5)
+                Thread.Sleep(1);
+            Win.Delay(window!.Handle);
+            windows.Add(watch.Elapsed.TotalMilliseconds);
+            Wait(() => Names(window.Handle) == "a.txt");
+            starts.Add(watch.Elapsed.TotalMilliseconds);
+            Win.PostMessageW(window.Handle, Win.Close, 0, 0);
+            if (!_app.WaitForExit(5000))
+                throw new InvalidOperationException("The app did not end after closing its window.");
+        }
+
+        Report("start until the window shows the folder and answers", windows);
+        Report("start until another program has read the items", starts);
+
+        // With an empty name cache the first navigation is slower, so it is done once before measuring.
+        var parent = Path.GetDirectoryName(bigFolder)!;
+        var app = Start(parent);
+        Select(app, Path.GetFileName(bigFolder));
+        Load(app, bigFolder, observe: false);
+        Win.Press(app, 0x25, Win.Alt);
+        var (title, first, all, stalls) = (new List<double>(), new List<double>(), new List<double>(), new List<double>());
+        for (var i = 0; i < 7; i++)
+        {
+            var times = Load(app, bigFolder, observe: false);
+            title.Add(times.Title);
+            first.Add(times.First);
+            all.Add(times.All);
+            Win.Press(app, 0x25, Win.Alt);
+        }
+
+        // Observed in runs of their own, because asking the UI thread all the time slows down the loading.
+        for (var i = 0; i < 7; i++)
+        {
+            stalls.Add(Load(app, bigFolder, observe: true).Stall);
+            if (i < 6)
+                Win.Press(app, 0x25, Win.Alt);
+        }
+
+        Report("the big folder is accepted, the title changes", title);
+        Report("another program can read the first item", first);
+        Report("the status bar shows all items", all);
+        Report("longest stall while loading", stalls);
+
+        ListOf(app)!.SetFocus();
+        var scroll = new List<double>();
+        for (var i = 0; i < 300; i++)
+        {
+            Win.PostMessageW(app, 0x100, i == 150 ? End : i == 200 ? Home : PageDown, 1);
+            scroll.Add(Win.Delay(app));
+            Thread.Sleep(10);
+        }
+
+        Report("stall per page while scrolling", scroll);
+        _app!.Refresh();
+        Console.WriteLine($"private memory with that folder open: {_app.PrivateMemorySize64 >> 20} MB");
+    }
+
+    private (double Title, double First, double All, double Stall) Load(nint app, string bigFolder, bool observe)
+    {
+        var name = Path.GetFileName(bigFolder);
+        Shows(app, Path.GetFileName(Path.GetDirectoryName(bigFolder)!));
+        Wait(() => Names(app) == name);
+        var list = ListOf(app)!;
+        using var stop = new CancellationTokenSource();
+        var longest = 0.0;
+        var watcher = observe
+            ? Task.Run(() =>
+            {
+                while (!stop.IsCancellationRequested)
+                {
+                    longest = Math.Max(longest, Win.Delay(app));
+                    Thread.Sleep(1);
+                }
+            })
+            : Task.CompletedTask;
+
+        var watch = Stopwatch.StartNew();
+        Win.PostMessageW(app, 0x100, Enter, 1);
+        while (Win.TitleOf(app) != name + " - fex" && watch.Elapsed.TotalSeconds < 2)
+            Thread.SpinWait(200);
+        var title = watch.Elapsed.TotalMilliseconds;
+        while (watch.Elapsed.TotalSeconds < 2
+            && !(TreeWalker.RawViewWalker.GetFirstChild(list) is { } child && System.IO.File.Exists(Path.Combine(bigFolder, child.Current.Name))))
+        {
+        }
+
+        var first = watch.Elapsed.TotalMilliseconds;
+        Wait(() => Find(app, ControlType.Text, n => n.StartsWith("100", StringComparison.Ordinal) && n.EndsWith("000 items", StringComparison.Ordinal)) is not null);
+        var all = watch.Elapsed.TotalMilliseconds;
+        stop.Cancel();
+        watcher.Wait();
+        return (title, first, all, longest);
+    }
+
+    private static void Report(string what, List<double> times)
+    {
+        times.Sort();
+        Console.WriteLine($"{what}: median {times[times.Count / 2]:0.0} ms, range {times[0]:0.0} to {times[^1]:0.0}");
+    }
+}

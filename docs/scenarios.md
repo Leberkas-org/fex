@@ -1,0 +1,196 @@
+# Scenario walkthrough
+
+Result for every scenario of `add-file-explorer-v1`, on Windows 11 Pro 10.0.26300, 2026-12-29.
+
+- **Test:** the named automated test covers it.
+- **App:** `spikes/Fex.EndToEnd` did it with the published app, using the named check.
+- **By hand:** the user tried it with the published app and confirmed it.
+- **Open:** only a person can judge it, or it needs the mouse or other hardware. Not done yet.
+
+146 scenarios: 126 passed, 20 with an open part.
+
+## explorer-appearance
+
+| Scenario | Passed | Open |
+|---|---|---|
+| Side-by-side comparison | - | Compare with Windows Explorer |
+| Nothing selected | Test: `Commands_that_need_a_selection_are_disabled_without_one` |  |
+| Registered file type | Test: `Icons_have_the_requested_size_and_are_partly_transparent`, `Files_of_a_type_share_an_icon_unless_they_carry_their_own` | Compare the icons with Explorer |
+| Theme changes while running | Test: `Open_windows_follow_the_theme` | Switch the Windows theme |
+| High contrast | Test: `Open_windows_follow_the_theme` | Switch on a contrast theme |
+| Move to another display | - | Needs displays with different scaling |
+| Snap layouts | App: `window` | Hover over the maximize button |
+| Screen reader in the file list | Test: `Screen_readers_see_names_and_selection`; App: `window` | Listen with Narrator |
+
+## file-list
+
+| Scenario | Passed | Open |
+|---|---|---|
+| Large folder | Test: `Every_layout_places_and_finds_100000_items`, `Draws_only_visible_items`; App: `speed` |  |
+| Slow icons | Test: `Images_arrive_later_and_are_loaded_once` |  |
+| Leave while loading | Test: `Items_of_an_abandoned_folder_never_appear` |  |
+| Switch view | Test: `Changing_the_view_keeps_the_selection` |  |
+| Image thumbnails | Test: `Thumbnail_shows_the_content_the_right_way_up`, `Only_pictures_have_thumbnails` |  |
+| Return to a folder | Test: `Folder_view_is_remembered` |  |
+| Resize a column | Test: `Columns_can_be_resized_fitted_and_moved` |  |
+| Fit a column to its content | Test: `Columns_can_be_resized_fitted_and_moved` |  |
+| Numbers in names | Test: `Names_are_ordered_like_in_explorer` |  |
+| Reverse the order | Test: `Clicking_a_header_sorts_and_reverses_and_keeps_the_selection` |  |
+| Filter by text | Test: `Filters_by_name_ignoring_case`, `Filter_box_and_status_bar` |  |
+| Clear the filter | Test: `Filter_box_and_status_bar` |  |
+| Select a range | Test: `Selecting_with_the_mouse`, `Selecting_with_the_keyboard` |  |
+| Add to the selection | Test: `Selecting_with_the_mouse` |  |
+| Type to select | Test: `Typing_selects_the_next_match` |  |
+| File created elsewhere | Test: `Created_and_deleted_files` |  |
+| Many changes at once | Test: `Too_many_changes_lead_to_the_right_result` |  |
+| Location without change notifications | Test: `Refresh_shows_the_current_contents` |  |
+| Show hidden items | Test: `Hidden_items_appear_in_all_tabs` |  |
+| Protected system files | Test: `Protected_items_are_never_shown` |  |
+| Select files | Test: `Filter_box_and_status_bar` |  |
+| Open a file | Test: `Opening_files_and_folders` | Open a real file |
+| No default program | - | Open a file of an unknown type |
+
+## file-operations
+
+| Scenario | Passed | Open |
+|---|---|---|
+| Name conflict | App: `dialogs` |  |
+| Administrator rights needed | - | Copy a file to C:\Windows |
+| App stays usable | App: `dialogs` |  |
+| Copy to Explorer | App: `clipboard`; by hand |  |
+| Cut in Explorer | App: `clipboard`; by hand |  |
+| Cut items are marked | Test: `Cut_items_are_dimmed_until_they_are_pasted`, `Cut_marks_go_when_another_program_uses_the_clipboard` |  |
+| Rename a file | Test: `Rename_selects_the_name_without_its_extension` |  |
+| Invalid name | Test: `Invalid_name_is_explained` |  |
+| New name is taken | Test: `Renaming_to_a_taken_name_offers_another`; App: `dialogs` |  |
+| Rename several items | Test: `Renaming_several_numbers_them`, `Renaming_several_leaves_out_taken_names` |  |
+| Change the extension | Test: `Changing_the_extension_asks_first` |  |
+| Default name is taken | Test: `New_folder_is_numbered_and_can_be_named_at_once` |  |
+| Normal delete | Test: `Delete_goes_to_the_recycle_bin_and_can_be_undone`; App: `dialogs` |  |
+| Permanent delete | App: `closing` |  |
+| No Recycle Bin | App: `dialogs` |  |
+| Undo a delete | Test: `Delete_and_undo`; App: `dialogs` |  |
+| Undo a copy | Test: `Copy_and_undo` |  |
+| Undo is no longer possible | Test: `Changed_copy_is_not_removed`, `Undo_never_replaces_another_file`, `Moved_item_that_is_gone` |  |
+| Same drive | Test: `Dropping_moves_on_the_same_drive_and_copies_to_another`; by hand |  |
+| Different drive | Test: `Dropping_moves_on_the_same_drive_and_copies_to_another`; by hand |  |
+| Force a copy | By hand |  |
+| Drag to another program | By hand |  |
+| Hover over a tab | Test: `Files_are_dropped_after_holding_them_over_a_tab`; by hand |  |
+| Paste files | Test: `Copy_and_paste_selects_the_results` |  |
+
+## file-preview
+
+| Scenario | Passed | Open |
+|---|---|---|
+| Select a file | Test: `Text_follows_the_selection` |  |
+| No single file selected | Test: `Text_follows_the_selection` |  |
+| Hidden pane | Test: `Hidden_pane_creates_no_previews` |  |
+| Move quickly through files | Test: `Moving_quickly_previews_only_the_last_file` |  |
+| Late result | Test: `Late_result_is_discarded` |  |
+| Damaged file | Test: `Damaged_images`, `Exception_of_a_plugin_becomes_a_message` |  |
+| Plugin takes too long | Test: `Slow_plugin_that_can_be_cancelled_stays_available`, `Plugin_that_ignores_cancellation_is_removed` |  |
+| Unsupported type | Test: `Text_follows_the_selection` |  |
+| Delete a previewed file | Test: `Changed_file_is_shown_again_and_can_be_deleted` |  |
+| Two plugins support a type | Test: `Highest_priority_is_used_until_it_declines` |  |
+| Preferred plugin declines | Test: `Highest_priority_is_used_until_it_declines` |  |
+| Consistent display | - | Compare a text file and a Markdown or JSON file |
+| Contract crosses a process boundary | Test: `Every_format` |  |
+| Plugin added | Test: `Added_plugin_is_used_for_the_next_file` |  |
+| Plugin removed during a preview | Test: `Removing_the_busy_plugin_cancels_it_and_asks_the_next` |  |
+| Text encoding | Test: `Text_encodings` |  |
+| Very large text file | Test: `Long_text_is_shortened_between_characters`, `Longest_text_is_laid_out_quickly` |  |
+| Binary content | Test: `Binary_data_is_not_text` |  |
+| Rotated photo | Test: `Rotated_photos_are_upright` |  |
+| Very large image | Test: `Large_images_are_scaled_down` |  |
+
+## keyboard-shortcuts
+
+| Scenario | Passed | Open |
+|---|---|---|
+| Rename | Test: `Shortcut_leads_to_its_command` |  |
+| New folder | Test: `Shortcut_leads_to_its_command` |  |
+| Properties | Test: `Shortcut_leads_to_its_command` |  |
+| Go to the parent folder | Test: `Shortcut_leads_to_its_command` |  |
+| Edit the address | Test: `Shortcut_leads_to_its_command` |  |
+| New window | Test: `Shortcut_leads_to_its_command` |  |
+| Go to the last tab | Test: `Shortcut_leads_to_its_command` |  |
+| Switch to details | Test: `Shortcut_leads_to_its_command` |  |
+| Toggle the preview pane | Test: `Shortcut_leads_to_its_command` |  |
+| Delete while renaming | Test: `Text_fields_keep_their_keys` |  |
+| Backspace in the address bar | Test: `Text_fields_keep_their_keys` |  |
+| Cancel a rename | Test: `Escape_keeps_the_old_name_and_text_keys_edit_the_text` |  |
+
+## location-navigation
+
+| Scenario | Passed | Open |
+|---|---|---|
+| Open a local folder | Test: `Typed_address_with_an_environment_variable`; App: `dialogs` |  |
+| Open a network share | App: `dialogs` |  |
+| Open an unsupported virtual location | Test: `Rejects_what_the_app_cannot_show` |  |
+| Path does not exist | Test: `Failed_navigation_explains_and_stays`, `Missing_folder` |  |
+| Network share does not respond | Test: `Slow_folder_can_be_cancelled_and_does_not_block_others`; App: `network` |  |
+| Open folder is removed | Test: `Deleted_folder_leads_to_the_nearest_existing_parent` |  |
+| Go back | Test: `Going_back_restores_selection_and_scroll_position` |  |
+| New navigation clears forward history | Test: `New_navigation_clears_the_forward_history` |  |
+| Go up from a folder | Test: `Up_selects_the_folder_just_left` |  |
+| Go up from a drive root | Test: `Up_from_a_drive_leads_to_this_pc` |  |
+| Click a segment | Test: `Address_shows_segments_that_can_be_clicked` |  |
+| Pick a sibling folder | Test: `Arrow_of_a_segment_lists_its_subfolders` |  |
+| Type a path with an environment variable | Test: `Typed_address_with_an_environment_variable` |  |
+| Expand a folder | Test: `Expanding_a_folder_in_the_tree_does_not_navigate` |  |
+| Open from the navigation pane | Test: `Clicking_a_folder_in_the_pane_opens_it_in_the_current_tab` |  |
+| Drive capacity | Test: `This_pc_shows_drives_with_label_and_space` |  |
+| Plug in a USB drive | - | Plug in a USB drive |
+| First start | Test: `First_start_uses_the_default_pins_only_once`, `Quick_access_defaults_are_in_order` |  |
+| No Screenshots folder | Test: `Missing_known_folders_are_left_out` |  |
+| Pin a folder | Test: `Folders_are_pinned_from_the_windows_menu` |  |
+| Unpin a folder | Test: `Pin_is_removed_on_the_quick_access_page`, `Pins_change_in_all_windows` |  |
+| Drop between pins | Test: `Folders_are_pinned_by_dropping_them_on_quick_access` |  |
+| Show the position | Test: `Folders_are_pinned_by_dropping_them_on_quick_access` |  |
+| Drop on the heading | Test: `Folders_are_pinned_by_dropping_them_on_quick_access` |  |
+| Drop several folders | Test: `Folders_are_pinned_by_dropping_them_on_quick_access` |  |
+| Drag from another program | Test: `Folders_are_pinned_by_dropping_them_on_quick_access` |  |
+| Folder is already pinned | Test: `Folders_are_pinned_by_dropping_them_on_quick_access` |  |
+| Drag files | Test: `Folders_are_pinned_by_dropping_them_on_quick_access` |  |
+
+## shell-context-menu
+
+| Scenario | Passed | Open |
+|---|---|---|
+| Menu for a file | App: `menu` | Compare with Explorer's classic menu |
+| Menu for several items | Test: `Holding_shift_adds_entries_and_several_items_share_a_menu` |  |
+| Submenu from an installed program | App: `create` | Use the 7-Zip submenu |
+| Installed program does not respond | Test: `Work_that_hangs_is_given_up_and_later_work_does_not_wait_for_it`, `Own_menu_has_only_commands_of_the_app`; App: `menu-speed`, while Google Drive's extension hung |  |
+| Next menu while the program is still stuck | Test: `Work_that_hangs_is_given_up_and_later_work_does_not_wait_for_it`; App: `menu-speed`, as above |  |
+| Selection changes before the menu appears | Test: `Slow_menu_does_not_appear_for_an_old_selection` |  |
+| Create a file from the menu | Test: `File_created_from_the_background_menu_is_renamed`; App: `create` |  |
+| Rename from the menu | Test: `Commands_from_the_windows_menu_are_done_by_the_app` |  |
+| Open a folder from the menu | Test: `Commands_from_the_windows_menu_are_done_by_the_app` |  |
+| Undo a delete from the menu | Test: `Delete_from_the_windows_menu_can_be_undone` |  |
+| Pin a folder from the menu | Test: `Folders_are_pinned_from_the_windows_menu` |  |
+| Pins differ from Windows Explorer | Test: `Own_entry_takes_the_place_of_the_windows_one`, `Real_menus_have_only_the_own_entry` |  |
+| Unpin on the Quick access page | Test: `Pin_is_removed_on_the_quick_access_page` |  |
+| Several folders | Test: `Folders_are_pinned_from_the_windows_menu` |  |
+| Pin the open folder | Test: `Open_folder_is_pinned_from_the_background_menu` |  |
+| Selection includes a file | Test: `Folders_are_pinned_from_the_windows_menu` |  |
+| Shift and right-click | Test: `Holding_shift_adds_entries_and_several_items_share_a_menu` |  |
+
+## tabs-and-windows
+
+| Scenario | Passed | Open |
+|---|---|---|
+| Open a new tab | Test: `Opening_switching_and_closing` |  |
+| Open a folder in a new tab | Test: `Middle_click_opens_a_folder_in_a_background_tab` |  |
+| Close the last tab | Test: `Closing_the_last_tab_closes_the_window` |  |
+| Drag within the tab strip | Test: `Tabs_change_places_while_they_are_dragged` |  |
+| Drop a tab on the desktop | Test: `Pulling_a_tab_out_makes_a_window_that_follows_the_pointer` | Drag with the mouse |
+| Drag the only tab of a window | Test: `Dragging_the_only_tab_moves_the_window` | Drag with the mouse |
+| Drop on another tab strip | Test: `Merging_into_another_window` | Drag with the mouse |
+| Merge the last tab | Test: `Merging_into_another_window` | Drag with the mouse |
+| Windows on displays with different scaling | - | Needs displays with different scaling |
+| Press Escape while dragging | Test: `Escape_during_a_drag_restores_the_order`, `Cancelling_after_pulling_out_puts_the_tab_back` | Drag with the mouse |
+| Move while loading | Test: `Moving_a_loading_tab_does_not_start_over` |  |
+| Launch again | Test: `Later_starts_pass_their_arguments_to_the_first`; App: `window` |  |
+| Launch with a folder | App: `window` |  |
+| Close the last window while copying | App: `closing`, `running` |  |

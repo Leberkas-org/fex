@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <Compile Include="..\Fex.Core.Tests\TempFolder.cs" Link="TempFolder.cs" />
+    <ProjectReference Include="..\..\src\Fex.Windows\Fex.Windows.csproj" />
+  </ItemGroup>
+</Project>

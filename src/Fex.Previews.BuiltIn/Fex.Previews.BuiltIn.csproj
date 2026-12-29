@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="Fex.Previews.Tests" />
+    <PackageReference Include="SkiaSharp" />
+    <ProjectReference Include="..\Fex.Previews.Abstractions\Fex.Previews.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,160 @@
+using Avalonia;
+using Avalonia.Headless;
+using Avalonia.Threading;
+using Fex.App.Services;
+using Fex.App.Tabs;
+using Fex.App.Windows;
+using Fex.Core.Locations;
+using Fex.Core.Settings;
+using Fex.Core.Shell;
+using Fex.Core.Tests;
+using Fex.Windows;
+
+namespace Fex.App.Tests;
+
+/// <summary>
+/// The whole app on a temporary folder, with real file operations inside of that folder only and nothing else that would
+/// reach the user: no menus, no started programs, and a clipboard of its own.
+/// </summary>
+public sealed class TestShell : IDisposable, IShellLauncher, IShellMenu, IFileClipboard, IFileDragSource, IFileOperationRunner
+{
+    private readonly TempFolder _settingsFolder = new();
+    private readonly TestAreaGuard _runner;
+    private readonly SettingsStore _settings;
+    private ClipboardFiles? _clipboard;
+    private bool _isOwn;
+
+    public TestShell()
+    {
+        _runner = new TestAreaGuard(Temp.Path, new FileOperationRunner());
+        _settings = new SettingsStore(_settingsFolder.Path, () => [Temp.Path]);
+        Services = new AppServices(
+            new ShellServices(new ShellImages(), this, this, this, this, this, new ShellTypeNames(), new ExplorerNameComparer()),
+            _settings, action => Dispatcher.UIThread.Post(action), reader => Reader = new GatedReader(reader));
+    }
+
+    public TempFolder Temp { get; } = new();
+
+    public AppServices Services { get; }
+
+    public GatedReader Reader { get; private set; } = null!;
+
+    public List<string> Opened { get; } = [];
+
+    public List<FileOperationRequest> Requests { get; } = [];
+
+    public List<IReadOnlyList<string>> Dragged { get; } = [];
+
+    public IReadOnlyList<string>? Properties { get; private set; }
+
+    /// <summary>What the user picks from the Windows menu.</summary>
+    public ShellMenuCommand MenuChoice { get; set; }
+
+    /// <summary>What the menu waits for before it appears.</summary>
+    public Task MenuDelay { get; set; } = Task.CompletedTask;
+
+    public IReadOnlyList<string>? MenuItems { get; private set; }
+
+    /// <summary>The entry for Quick access in the last menu.</summary>
+    public PinEntry MenuPin { get; private set; }
+
+    /// <summary>Null if the last menu was shown at the pointer.</summary>
+    public (int X, int Y)? MenuAt { get; private set; }
+
+    public Action? OnBackgroundMenu { get; set; }
+
+    public Location Folder => Temp.Location;
+
+    public async Task<ExplorerWindow> Open(Location? location = null)
+    {
+        var window = Services.Windows.Open(location ?? Folder);
+        await WaitFor(() => !window.Tabs.Active!.IsLoading && window.Tabs.Active.Items.Count >= 0);
+        await Loaded(window.Tabs.Active!, location ?? Folder);
+        return window;
+    }
+
+    public static Task Loaded(TabViewModel tab, Location location) =>
+        WaitFor(() => tab.Location.Equals(location) && !tab.IsLoading);
+
+    /// <summary>Lets the app work until something has happened.</summary>
+    public static async Task WaitFor(Func<bool> condition, string? what = null)
+    {
+        var end = Environment.TickCount64 + 8000;
+        while (!condition())
+        {
+            Assert.True(Environment.TickCount64 < end, $"Did not happen in time: {what ?? "condition"}");
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(10);
+        }
+
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+    }
+
+    public static Task ShowsItems(ExplorerWindow window, params string[] names) => WaitFor(
+        () => window.Tabs.Active!.Items.Select(i => i.Name).SequenceEqual(names), string.Join(", ", names));
+
+    public void Dispose()
+    {
+        Reader.Open();
+        foreach (var window in Services.Windows.All.ToList())
+            window.Close();
+        Services.Dispose();
+        _settingsFolder.Dispose();
+        Temp.Dispose();
+        Assert.Empty(_runner.Refused);
+    }
+
+    Task<string?> IShellLauncher.Open(string path)
+    {
+        Opened.Add(path);
+        return Task.FromResult<string?>(null);
+    }
+
+    Task IShellLauncher.ShowProperties(IReadOnlyList<string> paths, nint window)
+    {
+        Properties = paths;
+        return Task.CompletedTask;
+    }
+
+    Task IShellMenu.Prepare() => Task.CompletedTask;
+
+    async Task<ShellMenuCommand> IShellMenu.ShowForItems(IReadOnlyList<string> paths, MenuRequest request)
+    {
+        (MenuPin, MenuAt) = (request.Pin, request.At);
+        MenuItems = paths;
+        await MenuDelay;
+        return request.StillWanted() ? MenuChoice : ShellMenuCommand.None;
+    }
+
+    async Task<ShellMenuCommand> IShellMenu.ShowForBackground(FolderLocation folder, MenuRequest request)
+    {
+        (MenuPin, MenuAt) = (request.Pin, request.At);
+        MenuItems = [];
+        OnBackgroundMenu?.Invoke();
+        await MenuDelay;
+        return request.StillWanted() ? MenuChoice : ShellMenuCommand.None;
+    }
+
+    void IFileClipboard.Set(IReadOnlyList<string> paths, bool cut) => (_clipboard, _isOwn) = (new(paths, cut), true);
+
+    ClipboardFiles? IFileClipboard.Get() => _clipboard;
+
+    bool IFileClipboard.IsOwn => _isOwn;
+
+    void IFileClipboard.Clear() => (_clipboard, _isOwn) = (null, false);
+
+    public void SetForeignClipboard(ClipboardFiles files) => (_clipboard, _isOwn) = (files, false);
+
+    FileDropEffects IFileDragSource.Drag(IReadOnlyList<string> paths)
+    {
+        Dragged.Add(paths);
+        return FileDropEffects.None;
+    }
+
+    Task<FileOperationResult> IFileOperationRunner.Run(FileOperationRequest request)
+    {
+        Requests.Add(request);
+        return _runner.Run(request with { Options = request.Options | FileOperationOptions.Silent });
+    }
+}
