@@ -25,21 +25,9 @@ public sealed class VsCode(Func<RegistryHive, string, string?> readDefault, IRea
     {
         RegistryHive[] hives = [RegistryHive.CurrentUser, RegistryHive.LocalMachine];
         return hives.Select(h => readDefault(h, AppPath)?.Trim().Trim('"'))
-            .Concat(hives.Select(h => ProgramOf(readDefault(h, OpenCommand))))
+            .Concat(hives.Select(h => RegistryCommand.ProgramOf(readDefault(h, OpenCommand))))
             .Concat(programFolders.Select(f => Path.Combine(f, "Microsoft VS Code", "Code.exe")))
             .FirstOrDefault(p => p is not null && Path.IsPathFullyQualified(p) && File.Exists(p));
-    }
-
-    /// <summary>The program of a command such as <c>"C:\...\Code.exe" "%1"</c>.</summary>
-    private static string? ProgramOf(string? command)
-    {
-        command = command?.Trim();
-        if (string.IsNullOrEmpty(command))
-            return null;
-        if (command[0] == '"')
-            return command.IndexOf('"', 1) is > 0 and var end ? command[1..end] : null;
-        var extension = command.IndexOf(".exe", StringComparison.OrdinalIgnoreCase);
-        return extension < 0 ? null : command[..(extension + 4)];
     }
 
     private static string? ReadRegistry(RegistryHive hive, string key)

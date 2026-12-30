@@ -166,6 +166,25 @@ public sealed class PictureTests
         Palette.Current.Apply(new PlatformColorValues());
     }
 
+    [AvaloniaTheory]
+    [InlineData("light")]
+    [InlineData("dark")]
+    [InlineData("contrast")]
+    public async Task Settings(string theme)
+    {
+        using var shell = new TestShell();
+        shell.KeyState = new(Fex.Core.Shell.ExplorerKeyOwner.Other, "Files.exe");
+        shell.Services.Settings.ApproveHooks(@"C:\Projects\fex", true);
+        Palette.Current.Apply(Theme(theme));
+        var window = await shell.Open();
+        await Save(window, "settings-button-" + theme);
+        window.Execute(AppCommand.Settings);
+        await Save(window, "settings-" + theme);
+        (window.Width, window.Height) = (window.MinWidth, window.MinHeight);
+        await Save(window, "settings-small-" + theme);
+        Palette.Current.Apply(new PlatformColorValues());
+    }
+
     private static async Task Save(ExplorerWindow window, string name)
     {
         // Icons arrive in the background.

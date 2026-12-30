@@ -29,7 +29,7 @@ public sealed partial class App : Application
         var folder = Program.Profile.DataFolder;
         new ErrorGuard(folder, message => Dispatcher.UIThread.Post(() => _services?.Windows.ShowError(message))).Start(Dispatcher.UIThread);
         _services = new AppServices(
-            ShellServices.ForWindows(),
+            ShellServices.ForWindows(Program.Profile.IsInstalled(VelopackLocator.Current)),
             new SettingsStore(folder, KnownFolders.ForQuickAccess),
             folder,
             KnownFolders.Defaults(),

@@ -33,6 +33,7 @@ public enum AppCommand
     SetView,
     TogglePreview,
     FullScreen,
+    Settings,
 }
 
 /// <param name="Argument">Tab number or view, depending on the command.</param>
@@ -89,6 +90,7 @@ public static class Shortcuts
         .. Views.Select((view, i) => new Shortcut(Key.D1 + i, Ctrl | Shift, AppCommand.SetView, (int)view)),
         new(Key.P, Alt, AppCommand.TogglePreview),
         new(Key.F11, None, AppCommand.FullScreen),
+        new(Key.F12, None, AppCommand.Settings),
     ];
 
     private static readonly Dictionary<(Key, KeyModifiers), Shortcut> ByKey = All.ToDictionary(s => (s.Key, s.Modifiers));

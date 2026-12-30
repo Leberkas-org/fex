@@ -60,6 +60,9 @@ public sealed class FileCommandBar : Border
         _gitTexts.AddRange(new[] { Fetch, Pull, Push }.Select(TextOf));
         _git = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, IsVisible = false, Children = { Separator(), Branch, Fetch, Pull, Push } };
         DockPanel.SetDock(preview, Dock.Right);
+        Settings = Command("\uE713", "Settings (F12)", AppCommand.Settings);
+        Settings.Margin = new Thickness(4, 0, 0, 0);
+        DockPanel.SetDock(Settings, Dock.Right);
         Editor = Ui.IconButton("", "Open in VS Code", () => _ = _window.Files.OpenInEditor());
         Editor.Margin = new Thickness(4, 0);
         Editor.IsVisible = false;
@@ -73,6 +76,7 @@ public sealed class FileCommandBar : Border
         {
             Children =
             {
+                Settings,
                 preview,
                 Editor,
                 Restart,
@@ -98,6 +102,8 @@ public sealed class FileCommandBar : Border
 
     /// <summary>Hidden unless VS Code is installed.</summary>
     internal Button Editor { get; }
+
+    internal Button Settings { get; }
 
     /// <summary>Hidden until a new version is ready.</summary>
     internal Button Restart { get; }
@@ -125,7 +131,7 @@ public sealed class FileCommandBar : Border
 
     private void UpdateTexts()
     {
-        var width = Bounds.Width - (Restart.IsVisible ? 44 : 0);
+        var width = Bounds.Width - 40 - (Restart.IsVisible ? 44 : 0);
         foreach (var text in _gitTexts)
             text.IsVisible = width >= 1000;
         foreach (var text in _otherTexts)

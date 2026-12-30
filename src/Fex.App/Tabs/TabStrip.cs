@@ -121,6 +121,7 @@ public sealed class TabStrip : Panel
         _tabs.Activate(view.Tab);
         if (TopLevel.GetTopLevel(this) is not Windows.ExplorerWindow window)
             return;
+        window.CloseSettings();
         _drag = new TabDrag(_services.Windows, window, view.Tab, ScreenPosition(e), e.GetPosition(view));
         e.Pointer.Capture(this);
     }

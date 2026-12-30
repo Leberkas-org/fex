@@ -1,5 +1,6 @@
 using Avalonia;
 using Fex.App.Services;
+using Fex.Windows;
 using Velopack;
 
 namespace Fex.App;
@@ -17,7 +18,10 @@ internal static class Program
     {
         // Comes first, because setup and uninstalling start the app with arguments of their own and expect it to end at once.
         // Without the setting, a second start would install an update underneath the open windows.
-        VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
+        VelopackApp.Build()
+            .SetAutoApplyOnStartup(false)
+            .OnBeforeUninstallFastCallback(_ => new ExplorerKey().Set(false))
+            .Run();
 
         // A relative path refers to the folder of the caller, which the running instance does not know.
         if (args is [var path] && !path.Contains(':') && Directory.Exists(path))

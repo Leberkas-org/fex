@@ -392,3 +392,42 @@ Every scenario of `add-explorer-conveniences`, 2026-12-29. 26 scenarios: 24 pass
 | Unexpected error | Test: `Command_ends_with_a_message_after_an_unexpected_error` |  |
 | Error after a click | Test: `Errors_are_shown_and_written_until_there_are_too_many`; App: `old-settings`, with the error still in the program |  |
 | Settings of an earlier version | Test: `Entries_an_earlier_version_did_not_have_get_their_defaults`; App: `old-settings` |  |
+
+## app-settings and F12
+
+| Scenario | Passed | Open |
+|---|---|---|
+| Open with the button | Test: `Opens_and_closes_in_every_way` |  |
+| Return to the files | Test: `Files_are_as_before_after_closing` |  |
+| Use the tabs | Test: `Using_tabs_closes_the_page` |  |
+| Restart | Test: `Session_comes_back_without_the_page` |  |
+| Press Delete | Test: `No_shortcut_reaches_the_files` |  |
+| Drop files | Test: `Extra_mouse_buttons_and_drops_do_nothing` |  |
+| Change an option on the page | Test: `Options_are_the_same_everywhere` |  |
+| Change an option elsewhere | Test: `Options_are_the_same_everywhere` |  |
+| Profile pictures | Test: `Opening_the_page_decides_nothing` |  |
+| Remove a repository | Test: `Hooks_can_be_forbidden_again` |  |
+| Repository no longer exists | Test: `Hooks_can_be_forbidden_again` |  |
+| No repositories | Test: `Hooks_can_be_forbidden_again` |  |
+| Keyboard only | Test: `Keyboard_and_screen_reader_reach_every_option_in_the_smallest_window` | Listen with Narrator |
+| Small window | Test: `Keyboard_and_screen_reader_reach_every_option_in_the_smallest_window`; pictures in light, dark and contrast |  |
+| Open and close the settings with F12 | Test: `Opens_and_closes_in_every_way` |  |
+| Press F12 in a text field | Test: `Files_are_as_before_after_closing` |  |
+
+## windows-e-shortcut
+
+The real shortcut was not tried yet. The tests use a registry key of their own.
+
+| Scenario | Passed | Open |
+|---|---|---|
+| App is not running | - | Press Windows+E |
+| App is running | - | Press Windows+E |
+| Never turned on | Test: `Opening_the_page_decides_nothing`, `Windows_e_of_another_program_is_named` |  |
+| After an update | - | Update an installed copy |
+| Turn off | Test: `Taking_and_returning_leaves_nothing_behind` | Press Windows+E |
+| Changed elsewhere | Test: `Change_made_elsewhere_is_shown_on_return` |  |
+| Another program has the shortcut | Test: `Windows_e_of_another_program_is_named`, `State` |  |
+| Change fails | Test: `Failed_change_shows_the_reason_and_the_real_state`, `Refused_change_gives_the_reason` |  |
+| Uninstall with the option on | Test: `Taking_and_returning_leaves_nothing_behind` | Uninstall an installed copy |
+| Uninstall while another program has it | Test: `Another_program_is_only_replaced_when_turned_on` |  |
+| Built from source or test profile | Test: `Windows_e_needs_an_installed_copy`, `Only_installed_copies_with_the_normal_profile_are_updated` |  |

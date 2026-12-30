@@ -19,7 +19,7 @@ namespace Fex.App.Tests;
 /// reach the user: no menus, no started programs, and a clipboard of its own.
 /// </summary>
 public sealed class TestShell : IDisposable, IShellLauncher, IShellMenu, IFileClipboard, IFileDragSource, IFileOperationRunner,
-    IExternalEditor
+    IExternalEditor, IExplorerKey
 {
     private readonly TempFolder _settingsFolder = new();
     private readonly TestAreaGuard _runner;
@@ -35,7 +35,8 @@ public sealed class TestShell : IDisposable, IShellLauncher, IShellMenu, IFileCl
     }
 
     private AppServices Start() => new(
-        new ShellServices(new ShellImages(), this, this, this, this, this, new ShellTypeNames(), this, new ExplorerNameComparer()),
+        new ShellServices(new ShellImages(), this, this, this, this, this, new ShellTypeNames(), this, new ExplorerNameComparer(),
+            IsInstalled ? this : null),
         new SettingsStore(_settingsFolder.Path, () => [Temp.Path]), _settingsFolder.Path, Defaults,
         action => Dispatcher.UIThread.Post(action), reader => Reader = new GatedReader(reader), _git.Environment, Web, Updater, Clock);
 
@@ -65,6 +66,24 @@ public sealed class TestShell : IDisposable, IShellLauncher, IShellMenu, IFileCl
 
     /// <summary>The time for searching updates. It stands still.</summary>
     public ManualClock Clock { get; } = new();
+
+    /// <summary>Counts after a restart.</summary>
+    public bool IsInstalled { get; set; } = true;
+
+    /// <summary>What Windows+E opens.</summary>
+    public ExplorerKeyState KeyState { get; set; } = new(ExplorerKeyOwner.Windows);
+
+    /// <summary>Why it cannot be changed.</summary>
+    public string? KeyError { get; set; }
+
+    ExplorerKeyState IExplorerKey.Read() => KeyState;
+
+    string? IExplorerKey.Set(bool isOn)
+    {
+        if (KeyError is null)
+            KeyState = new(isOn ? ExplorerKeyOwner.App : ExplorerKeyOwner.Windows);
+        return KeyError;
+    }
 
     public AppServices Services { get; private set; }
 

@@ -30,9 +30,9 @@ public sealed class VelopackUpdater : IUpdater
     /// <summary>Null for a copy that setup did not install, and for test profiles.</summary>
     /// <param name="source">Replaces GitHub. For tests.</param>
     public static VelopackUpdater? For(AppProfile profile, IVelopackLocator locator, IUpdateSource? source = null) =>
-        profile.IsTest || locator.CurrentlyInstalledVersion is null
-            ? null
-            : new VelopackUpdater(locator, source ?? new GithubSource(Repository, accessToken: null, prerelease: false));
+        profile.IsInstalled(locator)
+            ? new VelopackUpdater(locator, source ?? new GithubSource(Repository, accessToken: null, prerelease: false))
+            : null;
 
     public string? FindDownloaded() => (_ready = _manager.UpdatePendingRestart)?.Version.ToString();
 

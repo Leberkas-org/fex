@@ -47,6 +47,7 @@ public sealed class ExplorerWindow : Window
     private readonly Grid _body;
     private readonly Control _titleBar;
     private readonly Button _maximize;
+    private readonly Panel _content = new();
     private TabViewModel? _shown;
     private TabItemView? _dropTab;
     private long _dropTabSince;
@@ -105,7 +106,9 @@ public sealed class ExplorerWindow : Window
         Content = CreateLayout();
 
         Tabs.ActiveChanged += ShowActiveTab;
+        Tabs.ActiveChanged += CloseSettings;
         Tabs.Changed += UpdateTitle;
+        Tabs.Changed += CloseSettings;
         services.Settings.Changed += OnSettingsChanged;
         Repository.Changed += UpdateSelection;
         services.Editor.Changed += UpdateSelection;
@@ -131,6 +134,7 @@ public sealed class ExplorerWindow : Window
             ShowCutItems();
             if (isOpened)
                 services.Editor.Start();
+            SettingsPage?.ReadExplorerKey();
         };
         UpdatePreviewVisibility();
     }
@@ -322,10 +326,9 @@ public sealed class ExplorerWindow : Window
         }.Themed(BackgroundProperty, "Bar").Themed(BorderBrushProperty, "Line");
         AutomationProperties.SetLiveSetting(_status, AutomationLiveSetting.Polite);
 
-        var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto,*,Auto") };
+        var main = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,*,Auto") };
         Control[] rows =
         [
-            _titleBar,
             new Border { Child = row }.Themed(BackgroundProperty, "Bar"),
             _commands,
             _activity,
@@ -336,11 +339,43 @@ public sealed class ExplorerWindow : Window
         for (var i = 0; i < rows.Length; i++)
         {
             Grid.SetRow(rows[i], i);
-            layout.Children.Add(rows[i]);
+            main.Children.Add(rows[i]);
         }
 
-        return layout;
+        _content.Children.Add(main);
+        DockPanel.SetDock(_titleBar, Dock.Top);
+        return new DockPanel { Children = { _titleBar, _content } };
     }
+
+    // Settings
+
+    internal SettingsPage? SettingsPage { get; private set; }
+
+    /// <summary>The page takes the place of everything below the title bar, which stays as it is but hidden.</summary>
+    private void OpenSettings()
+    {
+        if (SettingsPage is not null)
+            return;
+        SettingsPage = new SettingsPage(_services, CloseSettings);
+        _content.Children[0].IsVisible = false;
+        _content.Children.Add(SettingsPage);
+        SettingsPage.Back.Focus();
+    }
+
+    internal void CloseSettings()
+    {
+        if (SettingsPage is not { } page)
+            return;
+        SettingsPage = null;
+        _content.Children.Remove(page);
+        _content.Children[0].IsVisible = true;
+        FocusList();
+    }
+
+    /// <summary>What still works while the settings are open. Everything else could reach the hidden files.</summary>
+    internal static bool WorksInSettings(AppCommand command) => command is AppCommand.Settings or AppCommand.Cancel
+        or AppCommand.NewTab or AppCommand.CloseTab or AppCommand.NextTab or AppCommand.PreviousTab or AppCommand.GoToTab
+        or AppCommand.NewWindow or AppCommand.FullScreen;
 
     private void ConnectList()
     {
@@ -459,6 +494,7 @@ public sealed class ExplorerWindow : Window
         Repository.OnSettingsChanged();
         UpdateSelection();
         List.InvalidateVisual();
+        SettingsPage?.Update();
     }
 
     private void UpdatePreviewVisibility()
@@ -497,6 +533,18 @@ public sealed class ExplorerWindow : Window
     {
         if (_shown is not { } tab)
             return;
+        if (SettingsPage is not null)
+        {
+            if (!WorksInSettings(command))
+                return;
+
+            // The page belongs to no tab, so whatever has to do with tabs leads back to them.
+            if (command is not (AppCommand.NewWindow or AppCommand.FullScreen))
+                CloseSettings();
+            if (command is AppCommand.Settings or AppCommand.Cancel)
+                return;
+        }
+
         switch (command)
         {
             case AppCommand.Rename: Files.Rename(); break;
@@ -535,6 +583,7 @@ public sealed class ExplorerWindow : Window
                 _services.Settings.Update(s => s with { ShowPreviewPane = !s.ShowPreviewPane });
                 break;
             case AppCommand.FullScreen: ToggleFullScreen(); break;
+            case AppCommand.Settings: OpenSettings(); break;
             default: throw new ArgumentOutOfRangeException(nameof(command));
         }
     }
@@ -558,6 +607,8 @@ public sealed class ExplorerWindow : Window
 
         // Enter also presses buttons and opens tree nodes; it opens files only from the file list.
         if (shortcut.Command == AppCommand.Open && focused != List)
+            return;
+        if (SettingsPage is not null && !WorksInSettings(shortcut.Command))
             return;
         Execute(shortcut.Command, shortcut.Argument);
         e.Handled = true;
@@ -725,7 +776,9 @@ public sealed class ExplorerWindow : Window
     private void OnDragOver(object? sender, DragEventArgs e)
     {
         SwitchTabUnder(e);
-        if (PinTarget(e) is not null)
+        if (SettingsPage is not null)
+            e.DragEffects = DragDropEffects.None;
+        else if (PinTarget(e) is not null)
             e.DragEffects = DragDropEffects.Link;
         else
             e.DragEffects = DropTarget(e) is { } target ? EffectFor(e, target.Folder) : DragDropEffects.None;
@@ -823,8 +876,9 @@ public sealed class ExplorerWindow : Window
 
     private void OnDrop(object? sender, DragEventArgs e)
     {
-        var pin = PinTarget(e);
-        var target = DropTarget(e);
+        var isCovered = SettingsPage is not null;
+        var pin = isCovered ? null : PinTarget(e);
+        var target = isCovered ? null : DropTarget(e);
         EndDrop();
         _draggedFolders = null;
         e.Handled = true;

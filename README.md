@@ -62,6 +62,7 @@ installs fex for your user account, without administrator rights.
 | Ctrl+Shift+N | New folder |
 | Ctrl+Shift+C | Copy as path |
 | Ctrl+Z | Undo the last file operation |
+| F12 | Settings |
 
 The others are the same as in Explorer.
 

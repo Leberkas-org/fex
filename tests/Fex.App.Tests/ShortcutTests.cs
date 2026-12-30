@@ -69,6 +69,7 @@ public sealed class ShortcutTests : IDisposable
         { Key.D8, CtrlShift, AppCommand.SetView, (int)FolderViewMode.Tiles },
         { Key.P, Alt, AppCommand.TogglePreview, 0 },
         { Key.F11, None, AppCommand.FullScreen, 0 },
+        { Key.F12, None, AppCommand.Settings, 0 },
         { Key.Escape, None, AppCommand.Cancel, 0 },
     };
 

@@ -15,6 +15,7 @@ using Fex.Windows;
 namespace Fex.App.Services;
 
 /// <summary>Windows features the app uses. Tests replace those that would leave traces outside of a test.</summary>
+/// <param name="ExplorerKey">Null if this copy is not installed and so cannot have the shortcut.</param>
 public sealed record ShellServices(
     IShellImages Images,
     IShellLauncher Launcher,
@@ -24,14 +25,16 @@ public sealed record ShellServices(
     IFileOperationRunner Operations,
     IFileTypeNames TypeNames,
     IExternalEditor Editor,
-    IComparer<string> NameComparer)
+    IComparer<string> NameComparer,
+    IExplorerKey? ExplorerKey)
 {
-    public static ShellServices ForWindows()
+    public static ShellServices ForWindows(bool isInstalled)
     {
         var menu = new ShellMenu();
         var transfer = new FileTransfer();
         return new ShellServices(
-            new ShellImages(), menu, menu, transfer, transfer, new FileOperationRunner(), new ShellTypeNames(), new VsCode(), new ExplorerNameComparer());
+            new ShellImages(), menu, menu, transfer, transfer, new FileOperationRunner(), new ShellTypeNames(), new VsCode(), new ExplorerNameComparer(),
+            isInstalled ? new ExplorerKey() : null);
     }
 }
 
