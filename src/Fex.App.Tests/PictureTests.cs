@@ -2,9 +2,9 @@ using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Platform;
-using Fex.App.Services;
+using Fex.App.Appearance;
 using Fex.App.Windows;
-using Fex.Core.Locations;
+using Fex.Core.Navigation;
 using Fex.Core.Settings;
 
 namespace Fex.App.Tests;
@@ -83,7 +83,7 @@ public sealed class PictureTests
         var window = await shell.Open();
         window.Click("Counter.cs");
         await TestShell.WaitFor(() => window.Preview.Message is null && window.Preview.Shown is not null);
-        var view = (Fex.App.Panes.CodeView)((Avalonia.Controls.ScrollViewer)window.Preview.Shown!).Content!;
+        var view = (Fex.App.Previews.CodeView)((Avalonia.Controls.ScrollViewer)window.Preview.Shown!).Content!;
         window.UpdateLayout();
         window.Drag(view.TranslatePoint(view.PointAt(100), window)!.Value, view.TranslatePoint(view.PointAt(230), window)!.Value);
         await Save(window, "code-" + theme);
@@ -139,7 +139,7 @@ public sealed class PictureTests
         Palette.Current.Apply(Theme(theme));
         var window = await shell.Open();
         window.Click("README.md");
-        await TestShell.WaitFor(() => window.Preview.Shown is Fex.App.Panes.DocumentView { IsComplete: true });
+        await TestShell.WaitFor(() => window.Preview.Shown is Fex.App.Previews.DocumentView { IsComplete: true });
         await Save(window, "page-" + theme);
         Palette.Current.Apply(new PlatformColorValues());
     }
@@ -173,7 +173,7 @@ public sealed class PictureTests
     public async Task Settings(string theme)
     {
         using var shell = new TestShell();
-        shell.KeyState = new(Fex.Core.Shell.ExplorerKeyOwner.Other, "Files.exe");
+        shell.KeyState = new(Fex.Core.Settings.ExplorerKeyOwner.Other, "Files.exe");
         shell.Services.Settings.ApproveHooks(@"C:\Projects\fex", true);
         Palette.Current.Apply(Theme(theme));
         var window = await shell.Open();

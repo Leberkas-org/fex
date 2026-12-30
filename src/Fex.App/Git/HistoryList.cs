@@ -4,7 +4,7 @@ using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
-using Fex.App.Services;
+using Fex.App.Appearance;
 using Fex.Core.Git;
 
 namespace Fex.App.Git;

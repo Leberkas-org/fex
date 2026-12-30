@@ -1,9 +1,9 @@
 using Akka.TestKit.Xunit;
-using Fex.Core.Folders;
-using Fex.Core.Locations;
+using Fex.Core.Files;
+using Fex.Core.Navigation;
 using Fex.Core.Settings;
 using Fex.Core.Tabs;
-using Fex.Core.Tests.Folders;
+using Fex.Core.Tests.Files;
 
 namespace Fex.Core.Tests.Tabs;
 

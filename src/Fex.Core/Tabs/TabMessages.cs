@@ -1,5 +1,5 @@
-using Fex.Core.Folders;
-using Fex.Core.Locations;
+using Fex.Core.Files;
+using Fex.Core.Navigation;
 
 namespace Fex.Core.Tabs;
 

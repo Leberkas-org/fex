@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using Fex.App.Appearance;
 using Fex.Core.Git;
 
 namespace Fex.App.Git;

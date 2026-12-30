@@ -1,6 +1,6 @@
+using Fex.App.Tests;
 using Avalonia;
 using Avalonia.Headless;
-using Fex.App.Tests;
 
 [assembly: AvaloniaTestApplication(typeof(TestAppBuilder))]
 [assembly: AvaloniaTestIsolation(AvaloniaTestIsolationLevel.PerAssembly)]

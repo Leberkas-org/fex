@@ -1,6 +1,6 @@
 using Avalonia;
-using Fex.App.Services;
-using Fex.Windows;
+using Fex.App.Startup;
+using Fex.Windows.Settings;
 using Velopack;
 
 namespace Fex.App;

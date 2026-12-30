@@ -5,7 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Fex.App.Services;
+using Fex.App.Appearance;
 using Fex.Core.Git;
 
 namespace Fex.App.Git;

@@ -1,4 +1,4 @@
-using Fex.Core.Locations;
+using Fex.Core.Navigation;
 
 namespace Fex.Core.Tests;
 

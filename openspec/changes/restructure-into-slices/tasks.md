@@ -10,11 +10,11 @@ Groups 1 to 3 are one commit each. All tests pass after every group. Tests run h
 
 ## 2. Slices
 
-- [ ] 2.1 Divide `ShellContracts.cs` and move the core into the slices of design decision 1; verify core tests pass and Git shows the files as moved
-- [ ] 2.2 Move `Fex.Windows` into the same slices; verify its tests pass
-- [ ] 2.3 Move the app into the slices; verify `Services` and `Panes` are gone, its tests pass, and pictures of the window in light and dark are unchanged
-- [ ] 2.4 Move the tests into the slices they test; verify the number of tests is the same as in 1.1
-- [ ] 2.5 Write the rules for the layout into `openspec/config.yaml`; verify `openspec instructions` returns them
+- [x] 2.1 Divide `ShellContracts.cs` and move the core into the slices of design decision 1; verify core tests pass and Git shows the files as moved
+- [x] 2.2 Move `Fex.Windows` into the same slices; verify its tests pass
+- [x] 2.3 Move the app into the slices; verify `Services` and `Panes` are gone, its tests pass, and pictures of the window in light and dark are unchanged
+- [x] 2.4 Move the tests into the slices they test; verify the number of tests is the same as in 1.1
+- [x] 2.5 Write the rules for the layout into `openspec/config.yaml`; verify `openspec instructions` returns them
 
 ## 3. Start with Servus
 

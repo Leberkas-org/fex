@@ -1,0 +1,232 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Fex.App.Appearance;
+using Fex.App.Startup;
+using Fex.Core.Settings;
+
+namespace Fex.App.Settings;
+
+/// <summary>The options of the app. Lies over the files while it is open; changes apply at once.</summary>
+internal sealed class SettingsPage : Border
+{
+    private readonly SettingsStore _settings;
+    private readonly IExplorerKey? _explorerKey;
+    private readonly Action<Action> _post;
+    private readonly TextBlock _explorerKeyNote = Note();
+    private readonly TextBlock _explorerKeyError = Note().Themed(TextBlock.ForegroundProperty, "Error");
+    private readonly StackPanel _hooks = new() { Spacing = 4 };
+    private IReadOnlyList<string>? _shownHooks;
+    private Task _explorerKeyWork = Task.CompletedTask;
+    private int _explorerKeyRequests;
+    private bool _isUpdating;
+
+    /// <param name="close">Closes this page.</param>
+    public SettingsPage(AppServices services, Action close)
+    {
+        _settings = services.Settings;
+        _explorerKey = services.Shell.ExplorerKey;
+        _post = services.Post;
+        this.Themed(BackgroundProperty, "Content");
+        AutomationProperties.SetName(this, "Settings");
+
+        Back = Ui.IconButton("\uE72B", "Close settings (Esc)", close);
+        var title = new TextBlock { Text = "Settings", FontSize = 20, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetHeadingLevel(title, 1);
+
+        ExplorerKey = Switch("Open fex with Windows+E", isOn => SetExplorerKey(isOn));
+        ExplorerKey.IsEnabled = _explorerKey is not null;
+        AutomationProperties.SetLiveSetting(_explorerKeyNote, AutomationLiveSetting.Polite);
+        AutomationProperties.SetLiveSetting(_explorerKeyError, AutomationLiveSetting.Assertive);
+        _explorerKeyError.IsVisible = false;
+        Extensions = Switch("File name extensions", isOn => _settings.Update(s => s with { ShowExtensions = isOn }));
+        HiddenItems = Switch("Hidden items", isOn => _settings.Update(s => s with { ShowHiddenItems = isOn }));
+        PreviewPane = Switch("Preview pane", isOn => _settings.Update(s => s with { ShowPreviewPane = isOn }));
+        Pictures = Switch("Profile pictures (Gravatar)", isOn => _settings.Update(s => s with { ProfilePictures = isOn }));
+        var picturesNote = Note("Shows pictures of commit authors. fex sends a hash of each shown author's email address to gravatar.com.");
+        AutomationProperties.SetHelpText(Pictures, picturesNote.Text!);
+
+        var options = new StackPanel
+        {
+            MaxWidth = 640,
+            Margin = new Thickness(24, 4, 24, 24),
+            Children =
+            {
+                Heading("Windows"),
+                Option(ExplorerKey, _explorerKeyNote, _explorerKeyError),
+                Heading("Files"),
+                Option(Extensions), Option(HiddenItems), Option(PreviewPane),
+                Heading("Git"),
+                Option(Pictures, picturesNote),
+                Card(new StackPanel { Spacing = 8, Children = { Text("Repositories whose hooks always run"), _hooks } }),
+            },
+        };
+        var header = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(12, 10), Children = { Back, title },
+        };
+        DockPanel.SetDock(header, Dock.Top);
+        Child = new DockPanel
+        {
+            Children = { header, new ScrollViewer { Content = options, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled } },
+        };
+
+        ShowExplorerKey(new ExplorerKeyState(ExplorerKeyOwner.Windows));
+        Update();
+        ReadExplorerKey();
+    }
+
+    internal Button Back { get; }
+
+    internal ToggleSwitch ExplorerKey { get; }
+
+    internal ToggleSwitch Extensions { get; }
+
+    internal ToggleSwitch HiddenItems { get; }
+
+    internal ToggleSwitch PreviewPane { get; }
+
+    internal ToggleSwitch Pictures { get; }
+
+    internal string? ExplorerKeyNote => _explorerKeyNote.Text;
+
+    internal string? ExplorerKeyError => _explorerKeyError.IsVisible ? _explorerKeyError.Text : null;
+
+    internal IEnumerable<Button> RemoveHookButtons => _hooks.Children.OfType<DockPanel>().Select(r => r.Children.OfType<Button>().Single());
+
+    /// <summary>Follows changes made in menus and other windows.</summary>
+    public void Update()
+    {
+        var settings = _settings.Current;
+        _isUpdating = true;
+        Extensions.IsChecked = settings.ShowExtensions;
+        HiddenItems.IsChecked = settings.ShowHiddenItems;
+        PreviewPane.IsChecked = settings.ShowPreviewPane;
+
+        // Not decided yet looks like off, but stays undecided until the user changes it.
+        Pictures.IsChecked = settings.ProfilePictures == true;
+        _isUpdating = false;
+        ShowHooks(settings.HookRepositories);
+    }
+
+    private void ShowHooks(IReadOnlyList<string> repositories)
+    {
+        if (_shownHooks is not null && _shownHooks.SequenceEqual(repositories))
+            return;
+        _shownHooks = repositories;
+        _hooks.Children.Clear();
+        if (repositories.Count == 0)
+        {
+            _hooks.Children.Add(Note("No repository. fex asks before it runs hooks."));
+            return;
+        }
+
+        foreach (var root in repositories)
+        {
+            var remove = Ui.IconButton("\uE711", $"Stop always running hooks in {root}", null, 32);
+            remove.Click += (_, _) => RemoveHook(root);
+            DockPanel.SetDock(remove, Dock.Right);
+            _hooks.Children.Add(new DockPanel { Children = { remove, Text(root) } });
+        }
+    }
+
+    private void RemoveHook(string root)
+    {
+        var index = _shownHooks!.ToList().IndexOf(root);
+        _settings.ApproveHooks(root, false);
+
+        // The pressed button is gone. The keyboard goes on with the next one.
+        var left = RemoveHookButtons.ToList();
+        (left.Count > 0 ? left[Math.Min(index, left.Count - 1)] : Back).Focus();
+    }
+
+    /// <summary>Looks who has the shortcut, because any program can change that.</summary>
+    public void ReadExplorerKey()
+    {
+        if (_explorerKey is { } key)
+            Run(() => (null, key.Read()), keepError: true);
+    }
+
+    private void SetExplorerKey(bool isOn)
+    {
+        if (_explorerKey is { } key)
+            Run(() => (key.Set(isOn), key.Read()), keepError: false);
+    }
+
+    /// <summary>One after the other in the background. Only the last result is shown.</summary>
+    private void Run(Func<(string? Error, ExplorerKeyState State)> work, bool keepError)
+    {
+        var number = ++_explorerKeyRequests;
+        _explorerKeyWork = _explorerKeyWork.ContinueWith(_ =>
+        {
+            var (error, state) = work();
+            _post(() =>
+            {
+                if (!keepError)
+                {
+                    _explorerKeyError.Text = $"Windows+E could not be changed. {error}";
+                    _explorerKeyError.IsVisible = error is not null;
+                }
+
+                if (number == _explorerKeyRequests)
+                    ShowExplorerKey(state);
+            });
+        }, TaskScheduler.Default);
+    }
+
+    private void ShowExplorerKey(ExplorerKeyState state)
+    {
+        _isUpdating = true;
+        ExplorerKey.IsChecked = state.Owner == ExplorerKeyOwner.App;
+        _isUpdating = false;
+        _explorerKeyNote.Text = _explorerKey is null ? "Needs a copy of fex that was installed with its setup program."
+            : state.Owner == ExplorerKeyOwner.Other ? $"Windows+E now opens {state.Program}. Turning this on replaces it."
+            : "Also works while fex is closed. Turn it off to open Windows Explorer again.";
+        AutomationProperties.SetHelpText(ExplorerKey, _explorerKeyNote.Text);
+    }
+
+    private ToggleSwitch Switch(string name, Action<bool> changed)
+    {
+        var control = new ToggleSwitch { OnContent = "On", OffContent = "Off", MinWidth = 0, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(control, name);
+        control.IsCheckedChanged += (_, _) =>
+        {
+            if (!_isUpdating)
+                changed(control.IsChecked == true);
+        };
+        return control;
+    }
+
+    private static Border Option(ToggleSwitch control, params Control[] notes)
+    {
+        var texts = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center, Children = { Text(AutomationProperties.GetName(control)!) } };
+        texts.Children.AddRange(notes);
+        DockPanel.SetDock(control, Dock.Right);
+        control.Margin = new Thickness(16, 0, 0, 0);
+        return Card(new DockPanel { Children = { control, texts } });
+    }
+
+    private static Border Card(Control content) => new Border
+    {
+        Padding = new Thickness(16, 8),
+        Margin = new Thickness(0, 0, 0, 4),
+        MinHeight = 48,
+        CornerRadius = new CornerRadius(4),
+        BorderThickness = new Thickness(1),
+        Child = content,
+    }.Themed(BackgroundProperty, "Bar").Themed(BorderBrushProperty, "Line");
+
+    private static TextBlock Heading(string text)
+    {
+        var heading = new TextBlock { Text = text, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 16, 0, 8) };
+        AutomationProperties.SetHeadingLevel(heading, 2);
+        return heading;
+    }
+
+    private static TextBlock Text(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+
+    private static TextBlock Note(string? text = null) =>
+        new TextBlock { Text = text, FontSize = 12, TextWrapping = TextWrapping.Wrap }.Themed(TextBlock.ForegroundProperty, "SecondaryText");
+}

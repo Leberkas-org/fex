@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Fex.App.Appearance;
 
 namespace Fex.App.Windows;
 

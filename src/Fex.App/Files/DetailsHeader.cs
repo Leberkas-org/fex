@@ -4,8 +4,9 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Fex.App.Appearance;
 using Fex.App.Tabs;
-using Fex.Core.Folders;
+using Fex.Core.Files;
 
 namespace Fex.App.Files;
 

@@ -1,7 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Fex.App.Tabs;
-using Fex.Core.Settings;
+using Fex.Core.Sessions;
 
 namespace Fex.App.Windows;
 

@@ -1,6 +1,5 @@
 using Fex.App.Files;
-using Fex.Core.Folders;
-using Fex.Core.Locations;
+using Fex.Core.Files;
 using Fex.Core.Settings;
 using Fex.Core.Tabs;
 

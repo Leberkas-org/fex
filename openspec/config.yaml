@@ -1,13 +1,17 @@
 schema: spec-driven
 
-# Project context (optional)
-# Add only constraints that should guide OpenSpec artifacts and workflows.
-# Include constraints an agent cannot infer by reading the code.
-# Keep general project documentation and discoverable codebase facts out.
-# Example:
-#   context: |
-#     Designs and tasks must cover Windows, macOS, and Linux
-#     Write all artifacts in Spanish
+context: |
+  Project layout:
+  - All source lies in src/. Each test project is a sibling of the project
+    it tests: src/X and src/X.Tests. There is no separate tests/ tree.
+  - Inside a project, folders and namespaces are vertical slices (features),
+    with the same name in every project and in its tests. Everything a
+    feature needs lies together.
+  - What two slices need lies in the one it belongs to. No folders named
+    after a layer or a collection, such as Services, Panes, Shared, Common,
+    Helpers or Utils. Fex.Windows/Interop is the one agreed exception.
+  - Fex.Core refers to no UI, no Windows code and no Servus.
+  - fex is published as Native AOT, so dependencies must work with it.
 
 # Per-artifact rules (optional)
 # Add custom rules for specific artifacts.

@@ -1,16 +1,17 @@
-using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Threading;
-using Fex.App.Services;
+using Fex.App.Startup;
 using Fex.App.Tabs;
+using Fex.App.Updates;
 using Fex.App.Windows;
-using Fex.Core.Folders;
-using Fex.Core.Locations;
+using Fex.Core.ContextMenu;
+using Fex.Core.Files;
+using Fex.Core.Navigation;
+using Fex.Core.Programs;
 using Fex.Core.Settings;
-using Fex.Core.Shell;
 using Fex.Core.Tests;
 using Fex.Core.Tests.Git;
-using Fex.Windows;
+using Fex.Windows.Files;
 
 namespace Fex.App.Tests;
 

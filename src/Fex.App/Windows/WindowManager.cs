@@ -1,9 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
-using Fex.App.Services;
+using Fex.App.Startup;
 using Fex.App.Tabs;
-using Fex.Core.Locations;
-using Fex.Core.Settings;
+using Fex.Core.Navigation;
+using Fex.Core.Sessions;
 
 namespace Fex.App.Windows;
 

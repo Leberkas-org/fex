@@ -1,7 +1,7 @@
 using Akka.TestKit.Xunit;
-using Fex.Core.Folders;
+using Fex.Core.Files;
 using Fex.Core.Git;
-using Fex.Core.Locations;
+using Fex.Core.Navigation;
 
 namespace Fex.Core.Tests.Git;
 

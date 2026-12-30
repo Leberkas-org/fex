@@ -3,9 +3,12 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
-using Fex.App.Services;
+using Fex.App.Appearance;
+using Fex.App.Startup;
+using Fex.App.Updates;
+using Fex.App.Windows;
 using Fex.Core.Settings;
-using Fex.Windows;
+using Fex.Windows.Navigation;
 using Velopack.Locators;
 
 namespace Fex.App;

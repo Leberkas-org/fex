@@ -2,16 +2,15 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
-using Avalonia.Controls.Documents;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Threading;
-using Fex.App.Services;
+using Fex.App.Appearance;
 using Fex.App.Tabs;
-using Fex.Core.Folders;
+using Fex.Core.Files;
 using Fex.Core.Settings;
 
 namespace Fex.App.Files;

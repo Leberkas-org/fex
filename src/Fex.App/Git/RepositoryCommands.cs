@@ -1,8 +1,8 @@
-using Fex.App.Services;
+using Fex.App.Startup;
 using Fex.App.Tabs;
 using Fex.App.Windows;
 using Fex.Core.Git;
-using Fex.Core.Locations;
+using Fex.Core.Navigation;
 using Fex.Core.Settings;
 
 namespace Fex.App.Git;

@@ -1,6 +1,6 @@
 using Fex.App.Tabs;
 using Fex.Core.Git;
-using Fex.Core.Locations;
+using Fex.Core.Navigation;
 using Fex.Core.Settings;
 
 namespace Fex.App.Git;

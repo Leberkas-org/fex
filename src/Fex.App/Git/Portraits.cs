@@ -3,7 +3,7 @@ using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Media.Immutable;
-using Fex.App.Services;
+using Fex.App.Appearance;
 using Fex.Core.Git;
 using Fex.Core.Settings;
 

@@ -3,7 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
-using Fex.Core.Folders;
+using Fex.Core.Files;
 
 namespace Fex.App.Files;
 

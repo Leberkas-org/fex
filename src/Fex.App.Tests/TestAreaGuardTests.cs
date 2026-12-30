@@ -1,4 +1,4 @@
-using Fex.Core.Shell;
+using Fex.Core.Files;
 
 namespace Fex.App.Tests;
 

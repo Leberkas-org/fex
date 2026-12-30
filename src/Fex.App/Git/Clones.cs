@@ -1,6 +1,6 @@
-using Fex.App.Services;
+using Fex.App.Updates;
 using Fex.Core.Git;
-using Fex.Core.Locations;
+using Fex.Core.Navigation;
 
 namespace Fex.App.Git;
 

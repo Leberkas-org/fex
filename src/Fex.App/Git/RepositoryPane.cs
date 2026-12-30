@@ -4,7 +4,8 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Fex.App.Services;
+using Fex.App.Appearance;
+using Fex.App.Startup;
 using Fex.Core.Git;
 using Fex.Core.Settings;
 

@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Fex.App.Appearance;
 using Fex.App.Tabs;
 using Fex.Core.Settings;
 

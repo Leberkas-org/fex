@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
-using Fex.Core.Folders;
+using Fex.Core.Files;
+using Fex.Core.Sessions;
 
 namespace Fex.Core.Settings;
 

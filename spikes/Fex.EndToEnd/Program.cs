@@ -1,9 +1,9 @@
 using System.Diagnostics;
 using System.IO;
 using System.Windows.Automation;
-using Fex.Core.Shell;
+using Fex.Core.Files;
+using Fex.Windows.Files;
 using Fex.EndToEnd;
-using Fex.Windows;
 
 // Operates the published app as a user would and checks what Windows and other programs see of it.
 // Runs only on the invisible desktop: python scripts/run-hidden.py 60 <this program> <fex.exe> <empty work folder> <check>

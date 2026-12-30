@@ -4,8 +4,10 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Fex.App.Panes;
-using Fex.App.Services;
+using Fex.App.Appearance;
+using Fex.App.Files;
+using Fex.App.Navigation;
+using Fex.App.Startup;
 
 namespace Fex.App.Tabs;
 
