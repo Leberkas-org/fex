@@ -35,10 +35,13 @@ public sealed class ImageCacheTests
         public int Icons, Thumbnails;
         public bool Fail;
 
+        /// <summary>For this item only.</summary>
+        public string? Gone;
+
         public PixelImage? LoadIcon(string path, int size)
         {
             Interlocked.Increment(ref Icons);
-            return Fail ? null : new PixelImage(size, size, new byte[size * size * 4]);
+            return Fail || path == Gone ? null : new PixelImage(size, size, new byte[size * size * 4]);
         }
 
         public PixelImage? LoadThumbnail(string path, int size)
@@ -94,7 +97,7 @@ public sealed class ImageCacheTests
     }
 
     [AvaloniaFact]
-    public async Task Missing_images_are_not_tried_again()
+    public async Task Missing_images_are_not_tried_again_at_once()
     {
         var images = new Images { Fail = true };
         var cache = new ImageCache(images, a => Dispatcher.UIThread.Post(a));
@@ -105,6 +108,46 @@ public sealed class ImageCacheTests
 
         Assert.Null(cache.Get(Item("a.exe"), 16, false, consumer));
         Assert.Equal(1, images.Icons);
+    }
+
+    [AvaloniaFact]
+    public async Task One_folder_without_an_icon_does_not_take_it_from_all_others()
+    {
+        const FileAttributes folder = FileAttributes.Directory;
+        var images = new Images { Gone = Item("deleted").Path };
+        var cache = new ImageCache(images, a => Dispatcher.UIThread.Post(a));
+        var consumer = new Consumer();
+        cache.Get(Item("deleted", folder), 16, false, consumer);
+        await TestShell.WaitFor(() => consumer.Told == 1);
+
+        // The list draws again.
+        Assert.Null(cache.Get(Item("deleted", folder), 16, false, consumer));
+        Assert.Null(cache.Get(Item("b", folder), 16, false, consumer));
+        await TestShell.WaitFor(() => consumer.Told == 2);
+
+        Assert.NotNull(cache.Get(Item("deleted", folder), 16, false, consumer));
+        Assert.NotNull(cache.Get(Item("b", folder), 16, false, consumer));
+        Assert.Equal(2, images.Icons);
+    }
+
+    [AvaloniaFact]
+    public async Task Missing_icon_is_tried_again_later()
+    {
+        long now = 0;
+        var images = new Images { Fail = true };
+        var cache = new ImageCache(images, a => Dispatcher.UIThread.Post(a), () => now);
+        var consumer = new Consumer();
+        cache.Get(Item("a.exe"), 16, false, consumer);
+        await TestShell.WaitFor(() => consumer.Told == 1);
+
+        images.Fail = false;
+        now = ImageCache.RetryDelay - 1;
+        cache.Get(Item("a.exe"), 16, false, consumer);
+        Assert.Equal(1, images.Icons);
+        now++;
+        cache.Get(Item("a.exe"), 16, false, consumer);
+        await TestShell.WaitFor(() => consumer.Told == 2);
+        Assert.NotNull(cache.Get(Item("a.exe"), 16, false, consumer));
     }
 
     [Fact]

@@ -12,8 +12,12 @@ namespace Fex.App.Services;
 /// Icons and thumbnails. Everything is loaded in the background and announced to those who asked. Belongs to the UI
 /// thread.
 /// </summary>
-public sealed class ImageCache(IShellImages images, Action<Action> post)
+/// <param name="clock">Milliseconds that have passed. For tests.</param>
+public sealed class ImageCache(IShellImages images, Action<Action> post, Func<long>? clock = null)
 {
+    /// <summary>How long to wait before an icon is tried again with the same item, in milliseconds.</summary>
+    internal const long RetryDelay = 5000;
+
     private const int MaxIcons = 2000, MaxThumbnails = 600;
 
     // These carry their own icon; all other files share the one of their type.
@@ -35,6 +39,8 @@ public sealed class ImageCache(IShellImages images, Action<Action> post)
     private readonly Queue<Key> _icons = new();
     private readonly Queue<Key> _thumbnails = new();
     private readonly Dictionary<Key, Pending> _pending = [];
+    private readonly Dictionary<(Key Key, string Path), long> _failedIcons = [];
+    private readonly Func<long> _clock = clock ?? (() => Environment.TickCount64);
 
     /// <summary>The best image available now. If a better one is on its way, the consumer is told when it arrives.</summary>
     /// <param name="size">In physical pixels.</param>
@@ -89,6 +95,8 @@ public sealed class ImageCache(IShellImages images, Action<Action> post)
 
         if (!_pending.TryGetValue(key, out var pending))
         {
+            if (_failedIcons.TryGetValue((key, item.Path), out var time) && _clock() - time < RetryDelay)
+                return null;
             _pending[key] = pending = new Pending();
             Load(key, item.Path, pending);
         }
@@ -110,15 +118,30 @@ public sealed class ImageCache(IShellImages images, Action<Action> post)
         {
             if (task.IsCanceled || !_pending.Remove(key))
                 return;
-            Store(key, task.IsCompletedSuccessfully ? task.Result : null);
+            var bitmap = task.IsCompletedSuccessfully ? task.Result : null;
+            if (bitmap is null && !key.IsThumbnail)
+                RememberFailure(key, path);
+            else
+                Store(key, bitmap);
             foreach (var consumer in pending.Waiting)
                 consumer.OnImageLoaded();
         }), TaskScheduler.Default);
     }
 
+    /// <summary>
+    /// Many items share an icon, but only one of them was asked for it, and it may just have been deleted. So the next item is
+    /// asked at once, and the same one later, but not with every frame.
+    /// </summary>
+    private void RememberFailure(Key key, string path)
+    {
+        if (_failedIcons.Count >= MaxIcons)
+            _failedIcons.Clear();
+        _failedIcons[(key, path)] = _clock();
+    }
+
     private void Store(Key key, Bitmap? bitmap)
     {
-        // Also remembers failures, so that they are not tried again with every frame.
+        // Also remembers files without a thumbnail.
         _loaded[key] = bitmap;
         var (order, limit) = key.IsThumbnail ? (_thumbnails, MaxThumbnails) : (_icons, MaxIcons);
         order.Enqueue(key);
