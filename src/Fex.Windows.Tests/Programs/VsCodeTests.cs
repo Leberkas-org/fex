@@ -108,9 +108,7 @@ public sealed class VsCodeTests : IDisposable
             foreach (var folder in new[] { @"C:\", @"\\server\share", @"\\server\share\a b", @"C:\with some spaces\in it", @"C:\Grüße\日本語\x&y %PATH% ^'" })
             {
                 Assert.Null(await new VsCode().Open(program, folder));
-                for (var i = 0; i < 500 && !File.Exists(file); i++)
-                    await Task.Delay(20);
-                var lines = await File.ReadAllLinesAsync(file);
+                var lines = await ReadWhenWritten(file);
                 Assert.Equal([Path.GetDirectoryName(program)!, "", folder], lines);
                 File.Delete(file);
             }
@@ -119,6 +117,22 @@ public sealed class VsCodeTests : IDisposable
         {
             foreach (var name in own)
                 Environment.SetEnvironmentVariable(name, null);
+        }
+    }
+
+    /// <summary>The program that writes the file may not have started yet, or may still be writing.</summary>
+    private static async Task<string[]> ReadWhenWritten(string file)
+    {
+        for (var i = 0; ; i++)
+        {
+            try
+            {
+                return await File.ReadAllLinesAsync(file);
+            }
+            catch (IOException) when (i < 500)
+            {
+                await Task.Delay(20);
+            }
         }
     }
 

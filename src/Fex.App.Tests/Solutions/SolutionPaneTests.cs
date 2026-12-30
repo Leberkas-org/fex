@@ -417,6 +417,9 @@ public sealed class SolutionPaneTests : RepositoryTestBase
         await Until(window, s => s.History is not null, "its history");
         window.Tabs.Active.GoBack();
         await WaitFor(() => PaneOf(window).IsEffectivelyVisible, "the solution again");
+
+        // Nobody can click the button before git has answered.
+        await WaitFor(() => pane.ChangesButton.IsEffectivelyVisible, "the button for the changes");
         Click(pane.ChangesButton);
         Assert.False(Settings.Current.PrefersSolution);
         await WaitFor(() => window.RepositoryPane.Changes.IsEffectivelyVisible, "the changes");
