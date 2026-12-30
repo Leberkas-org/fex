@@ -238,7 +238,6 @@ public sealed class FileCommandTests : IDisposable
         window.Press(Key.Delete);
         await ShowsItems(window, "b");
         Assert.Equal(FileOperationOptions.None, _shell.Requests[0].Options);
-        await WaitFor(() => !_shell.Services.Work.IsAny, "the end of the deletion");
 
         window.Press(Key.Z, Ctrl);
         await ShowsItems(window, "a", "b");
@@ -314,7 +313,6 @@ public sealed class FileCommandTests : IDisposable
 
         window.Click("a", button: MouseButton.Right);
         await ShowsItems(window, "b");
-        await WaitFor(() => !_shell.Services.Work.IsAny, "the end of the deletion");
         window.Press(Key.Z, Ctrl);
 
         await ShowsItems(window, "a", "b");
