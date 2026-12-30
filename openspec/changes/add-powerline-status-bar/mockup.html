@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>fex powerline footer</title>
+<meta name="claude:search" content="Clickable mockup of a powerline style status bar at the bottom of a desktop file explorer. Arrow shaped segments show item count, selection, git branch, sync, changes, conflicts and free disk space. A settings page chooses the style and which segments appear. Buttons switch repository states, light and dark, and window width. Sample data, runs no commands.">
+<style>
+:root{color-scheme:light;--page:#d5e6e1;--ink:#12302b;--window:#e8ebf0;--bar:#f7f9fc;--content:#fff;--text:#1b1b1b;--second:#5f5f5f;--line:#dfe2e6;--hover:#0000000f;--sel:#0067c038;--accent:#0067c0;
+--n1:#dde1e7;--n1t:#1b1b1b;--n2:#c6dcf0;--n2t:#10304d;--snow:#ffdfbd;--snowt:#4a2300;--qteal:#0d6b5e;--qorange:#a83c10;--qred:#c42b1c}
+:root.dark{color-scheme:dark;--page:#0b2723;--ink:#e6f3ef;--window:#1c1f24;--bar:#2a2d31;--content:#191919;--text:#fff;--second:#c0c0c0;--line:#3a3d41;--hover:#ffffff14;--sel:#1f7fc470;--accent:#4cc2ff;
+--n1:#454a51;--n1t:#fff;--n2:#24567f;--n2t:#fff;--snow:#fff1e0;--snowt:#3d1d00;--qteal:#5fd0ba;--qorange:#ff9a73;--qred:#ff99a4}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+main{max-width:1200px;margin:auto;padding:26px 16px 48px}
+h1{font-size:34px;line-height:1.1;margin:0 0 6px}h2{font-size:22px;margin:40px 0 4px}p{margin:0 0 16px;max-width:68ch}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.ctl{display:flex;flex-wrap:wrap;gap:6px 20px;margin:0 0 16px;font-size:14px}
+.ctl>div{display:flex;flex-wrap:wrap;gap:4px}
+.ctl button{min-height:38px;padding:6px 12px;border-radius:6px;background:var(--content);color:var(--text)}
+.ctl [aria-pressed=true]{background:#0d5c52;color:#fff}
+.app{position:relative;margin:auto;height:540px;display:grid;grid-template-rows:40px 46px 42px minmax(0,1fr) 26px;background:var(--content);color:var(--text);border-radius:9px;overflow:hidden;box-shadow:0 18px 44px #0005;font-size:13px;line-height:1.3;transition:max-width .25s}
+.title{background:var(--window);padding:7px 8px 0}.title span{display:inline-block;background:var(--bar);padding:8px 60px 9px 14px;border-radius:8px 8px 0 0}
+.addr,.cmd{background:var(--bar);display:flex;align-items:center;gap:14px;padding:0 14px;white-space:nowrap;overflow:hidden}
+.addr div{flex:1;border:1px solid var(--line);background:var(--content);border-radius:4px;padding:6px 10px;overflow:hidden;text-overflow:ellipsis}
+.cmd #top{white-space:pre;font-weight:600}.cmd{border:solid var(--line);border-width:1px 0}
+.body{display:flex;min-height:0}
+.nav{width:170px;flex:none;padding:8px 6px}.nav div{padding:6px 10px;border-radius:4px}.nav .on{background:var(--sel)}
+.files{flex:1;padding:6px;overflow:auto}
+.files button{display:flex;gap:8px;width:100%;text-align:left;padding:6px 10px;border-radius:4px}
+.files button:hover{background:var(--hover)}.files [aria-pressed=true]{background:var(--sel)}
+.files b{font-weight:400;flex:1}.files i{font-style:normal;color:var(--second)}
+.ico{width:16px;height:13px;border-radius:2px;background:#f7c64b;margin-top:2px}.ico.f{width:12px;height:15px;margin:1px 2px;background:var(--content);border:1px solid var(--second)}
+.pane{width:310px;flex:none;border-left:1px solid var(--line);overflow:auto;padding:12px 14px}
+.pane div{padding:5px 0;display:flex;gap:10px}.pane div span{flex:1}.pane em{font-style:normal;color:var(--second)}.pane .bad{color:var(--qred);font-weight:600}
+.menu{position:absolute;bottom:32px;right:90px;width:240px;background:var(--bar);border:1px solid var(--line);border-radius:8px;padding:6px;box-shadow:0 8px 24px #0005}
+.menu button{display:block;width:100%;text-align:left;padding:7px 10px;border-radius:4px}.menu button:hover{background:var(--hover)}
+[hidden]{display:none!important}
+.set{position:absolute;inset:40px 0 26px;background:var(--content);overflow:auto;padding:10px 16px 20px}
+.set h3{font-size:20px;margin:0;display:flex;gap:10px;align-items:center}.set h3 button{width:36px;height:36px;border-radius:4px}.set h3 button:hover{background:var(--hover)}
+.opts{max-width:640px;margin:auto}.set h4{font-size:13px;margin:8px 0}
+.set label{display:flex;gap:16px;align-items:center;min-height:48px;padding:8px 16px;margin-bottom:4px;background:var(--bar);border:1px solid var(--line);border-radius:4px}
+.set label>span{flex:1}.set small{display:block;font-size:12px;color:var(--second);margin-top:3px}
+.set select{font:inherit;color:var(--text);background:var(--content);border:1px solid var(--second);border-radius:4px;padding:6px 8px}
+.set input{appearance:none;width:40px;height:20px;flex:none;margin:0;border:1px solid var(--second);border-radius:10px;background:radial-gradient(circle at 10px 50%,var(--second) 5.5px,transparent 6px)}
+.set input:checked{border-color:#0078d4;background:radial-gradient(circle at 28px 50%,#fff 5.5px,transparent 6px) #0078d4}
+label:has(:disabled){opacity:.5}
+.plain .r,.plain .s svg{display:none}.plain .s{clip-path:none!important;background:none;color:var(--text);margin:0;padding:0 0 0 14px}
+/* footer */
+.pl{height:26px;display:flex;justify-content:space-between;background:var(--bar);color:var(--text);font-size:12px;line-height:26px;overflow:hidden;white-space:nowrap}
+.pl>div{display:flex;flex:none;max-width:100%}
+.s{--c:var(--n1);--t:var(--n1t);height:26px;padding:0 17px 0 19px;background:var(--c);color:var(--t);display:flex;align-items:center;gap:6px;border-radius:0}
+.s svg{width:13px;height:13px;flex:none}
+.s:hover{filter:brightness(1.12)}.s:focus-visible{outline:0}.s:focus-visible span{outline:2px solid currentColor;outline-offset:1px}
+.l .s{clip-path:polygon(0 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,0 100%,9px 50%)}
+.l .s:first-child{clip-path:polygon(0 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,0 100%);padding-left:14px}
+.r .s{clip-path:polygon(9px 0,100% 0,calc(100% - 9px) 50%,100% 100%,9px 100%,0 50%)}
+.r .s:last-child{clip-path:polygon(9px 0,100% 0,100% 100%,9px 100%,0 50%);padding-right:14px}
+.s+.s{margin-left:-7px}
+.s span{overflow:hidden;text-overflow:ellipsis;max-width:210px}
+.sel{--c:var(--n2);--t:var(--n2t)}.branch{--c:#0d5c52;--t:#fff;font-weight:600}.sync{--c:#137a6b;--t:#fff}
+.chg{--c:var(--snow);--t:var(--snowt)}.op{--c:#ff6b3b;--t:#2b0d00;font-weight:600}.bad.s{--c:#c42b1c;--t:#fff;font-weight:600}
+.run{background:linear-gradient(90deg,#1b9c88 var(--p,55%),#0f4f47 0)}
+.quiet .s{clip-path:none!important;background:none;color:var(--text);margin:0;padding:0 10px;position:relative}
+.quiet .s:first-child{padding-left:14px}
+.quiet .s+.s::before{content:"";position:absolute;left:-4px;top:9px;width:6px;height:6px;border:solid var(--second);border-width:1px 1px 0 0;transform:rotate(45deg);opacity:.7}
+.quiet .r .s+.s::before{transform:rotate(-135deg)}
+.quiet .branch,.quiet .sync{color:var(--qteal)}.quiet .op,.quiet .chg{color:var(--qorange)}.quiet .bad.s{color:var(--qred)}
+.quiet .run{background:linear-gradient(90deg,var(--sel) var(--p,55%),transparent 0)}
+.all{display:grid;gap:14px}.all>div{display:grid;grid-template-columns:200px minmax(0,1fr);gap:14px;align-items:center;font-size:15px}
+.all .pl{border-radius:5px}
+.note{font-size:14px;opacity:.85;margin-top:12px}
+@media(max-width:760px){.nav{display:none}.pane{width:190px}.all>div{grid-template-columns:minmax(0,1fr);gap:4px}}
+@media(prefers-reduced-motion:reduce){.app{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>Powerline footer for fex</h1>
+<p>The left side tells what is in the folder, the right side how the repository is doing. Every option is in Settings and applies at once.</p>
+<div class="ctl">
+  <div id="states" role="group" aria-label="Repository state"></div>
+  <div><button id="set" aria-pressed="true">Settings</button><button id="theme" aria-pressed="false">Dark</button><button id="narrow" aria-pressed="false">Narrow window</button></div>
+</div>
+<div class="app" id="app">
+  <div class="title"><span>webshop</span></div>
+  <div class="addr">&larr;&ensp;&rarr;&ensp;&uarr;<div id="path"></div></div>
+  <div class="cmd"><span>+ New</span><span>Cut</span><span>Copy</span><span>Paste</span><span>Sort</span><span>View</span><span id="top"></span></div>
+  <div class="body">
+    <div class="nav"><div>Downloads</div><div>Pictures</div><div class="on">webshop</div><div>Volume (F:)</div></div>
+    <div class="files" id="files"></div>
+    <div class="pane" id="pane" hidden></div>
+  </div>
+  <div id="foot" style="display:contents"></div>
+  <div class="menu" id="menu" hidden></div>
+  <section class="set" id="page" aria-label="Settings"><h3><button id="back" aria-label="Close settings">&larr;</button>Settings</h3><div class="opts"><h4>Status bar</h4><div id="opts"></div></div></section>
+</div>
+<p class="note">Mockup with sample data; it runs no commands. Change options and watch the footer. Then close Settings and click files, the branch, the arrows or the changes.</p>
+<h2>All states at a glance</h2>
+<p>Each color has one meaning: teal is git, cream is open changes, orange is something unfinished, red needs you. The rows follow your settings.</p>
+<div class="all" id="all"></div>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i);
+const svg=d=>`<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I={branch:svg('<circle cx="4" cy="3" r="1.8"/><circle cx="4" cy="13" r="1.8"/><circle cx="12" cy="5" r="1.8"/><path d="M4 5v6M12 7c0 3-8 1-8 4"/>'),
+pen:svg('<path d="M3 13l1-3 7-7 2 2-7 7z"/>'),warn:svg('<path d="M8 2l6.5 12h-13zM8 6.5v3.5M8 12v.1"/>'),disk:svg('<rect x="1.5" y="5" width="13" height="6" rx="1.5"/><path d="M11.5 8v.1"/>'),
+commit:svg('<circle cx="8" cy="8" r="3"/><path d="M1 8h4M11 8h4"/>')};
+const files=[['src',1],['docs',1],['tests',1],['package.json',0,2],['README.md',0,5],['cart.ts',0,14],['checkout.ts',0,9]];
+const S={
+ dirty:{n:'Changes',branch:'feature/cart',sync:'↑2 ↓1',chg:4},
+ clean:{n:'All clean',branch:'main',sync:'✓'},
+ run:{n:'Pull running',branch:'feature/cart',run:'Pulling 55%',chg:4},
+ conflict:{n:'Merge conflict',branch:'feature/cart',sync:'↑2 ↓1',op:'Merging',bad:2,chg:4},
+ detached:{n:'No branch',branch:'f9951e4',det:1},
+ none:{n:'No repository'}};
+// key, name, note, choices (none for a switch)
+const O=[['on','Powerline','Shows the folder and its repository as segments. Off, the status bar is plain text and git stays in the command bar.'],
+['style','Style','',['Colorful','Subtle']],
+['place','Show the branch in','',['Status bar','Command bar','Both']],
+['buttons','Fetch, Pull and Push in the command bar',''],
+['sel','Selection','Number and size of the selected files.'],
+['sync','Ahead and behind','Commits to push and to pull. A click offers Fetch, Pull and Push.'],
+['chg','Changes and conflicts','fex then checks for changes in the background. Turn it off if that slows down a very large repository.'],
+['op','Unfinished merge or rebase',''],
+['run','Progress of git commands','Fills a segment here instead of moving the files down.'],
+['disk','Free space','Of the drive that holds the folder.']];
+const V={on:true,style:'Colorful',place:'Status bar',buttons:true,sel:true,sync:true,chg:true,op:true,run:true,disk:true};
+let cur='dirty',sel=new Set([5,6]),timer;
+const seg=(c,act,label,html)=>`<button class="s ${c}" data-a="${act}" title="${label}" aria-label="${label}">${html}</button>`;
+function bar(s,picked){
+ const kb=[...picked].reduce((a,i)=>a+(files[i][2]||0),0);
+ let l=seg('cnt','all','Select all',`<span>${files.length} items</span>`);
+ if(picked.size&&(V.sel||!V.on))l+=seg('sel','clear','Clear selection',`<span>${picked.size} selected${kb?', '+kb+' KB':''}</span>`);
+ let r='';
+ if(s.bad&&V.chg)r+=seg('bad','changes','Show conflicts',I.warn+`<span>${s.bad} conflicts</span>`);
+ if(s.op&&V.op)r+=seg('op','changes','Merge in progress',`<span>${s.op}</span>`);
+ if(s.chg&&V.chg)r+=seg('chg','changes','Show changes',I.pen+`<span>${s.chg}</span>`);
+ if(s.run&&V.run)r+=seg('sync run','','Pull is running',`<span>${s.run}</span>`);
+ if(s.sync&&V.sync)r+=seg('sync','sync',s.sync==='✓'?'Up to date with origin':'Fetch, pull or push',`<span>${s.sync}</span>`);
+ if(s.branch&&V.place!=='Command bar')r+=seg('branch','menu','Switch branch',(s.det?I.commit:I.branch)+`<span>${s.branch}</span>`);
+ if(V.disk)r+=seg('disk','','Free space on this drive',I.disk+'<span>412 GB free</span>');
+ return `<div class="pl"><div class="l">${l}</div><div class="r">${r}</div></div>`;
+}
+// What matters least goes first when the window is narrow.
+function fit(p){for(const c of ['disk','sel','op','sync'])if(p.children[0].offsetWidth+p.children[1].offsetWidth>p.clientWidth-8)p.querySelector('.'+c)?.setAttribute('hidden','')}
+const fitAll=()=>{document.querySelectorAll('.pl').forEach(p=>{p.querySelectorAll('[hidden]').forEach(e=>e.removeAttribute('hidden'));fit(p)})};
+function draw(){
+ document.body.classList.toggle('quiet',V.on&&V.style==='Subtle');document.body.classList.toggle('plain',!V.on);
+ const b=S[cur].branch;$('top').textContent=b?[(V.place!=='Status bar'||!V.on)&&b+' ▾',(V.buttons||!V.on)&&'Fetch   Pull   Push'].filter(Boolean).join('   '):'';
+ $('path').textContent=cur==='none'?'This PC › F: › Pictures':'This PC › F: › projects › webshop';
+ $('files').innerHTML=files.map((f,i)=>`<button data-i="${i}" aria-pressed="${sel.has(i)}"><span class="ico ${f[1]?'':'f'}"></span><b>${f[0]}</b><i>${f[1]?'':f[2]+' KB'}</i></button>`).join('');
+ $('foot').innerHTML=bar(S[cur],sel);
+ $('states').innerHTML=Object.entries(S).map(([k,s])=>`<button data-s="${k}" aria-pressed="${k===cur}">${s.n}</button>`).join('');
+ $('all').innerHTML=Object.values(S).map(s=>`<div><span>${s.n}</span>${bar(s,new Set())}</div>`).join('');
+ fitAll();
+}
+function go(k){clearTimeout(timer);cur=k;$('menu').hidden=$('pane').hidden=true;draw()}
+$('states').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.s)};
+$('files').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;sel.has(i)?sel.delete(i):sel.add(i);draw()};
+$('foot').onclick=e=>{const a=e.target.closest('button')?.dataset.a;
+ if(a==='all'){sel=new Set(files.keys());draw()}
+ if(a==='clear'){sel.clear();draw()}
+ if(a==='sync')menu(['Fetch','Pull','Push']);
+ if(a==='changes'){const c=S[cur].bad;$('pane').innerHTML='<b>Changes</b>'+['cart.ts','checkout.ts','package.json','docs/cart.md'].map((f,i)=>`<div><span>${f}</span>${c&&i<c?'<em class="bad">Conflict</em>':'<em>Changed</em>'}</div>`).join('');$('pane').hidden=!$('pane').hidden}
+ if(a==='menu')menu(['feature/cart','main','fix/tax-rounding','New branch...'])};
+function menu(x){$('menu').innerHTML=x.map(b=>`<button>${b}</button>`).join('');$('menu').hidden=!$('menu').hidden}
+$('menu').onclick=e=>{const t=e.target.textContent;$('menu').hidden=true;if(t==='Pull'&&!S[cur].bad){go('run');timer=setTimeout(()=>go('clean'),2200)}};
+$('opts').innerHTML=O.map(([k,n,d,c])=>`<label><span>${n}${d?`<small>${d}</small>`:''}</span>${c?`<select id="o-${k}">${c.map(x=>`<option>${x}</option>`).join('')}</select>`:`<input type="checkbox" role="switch" id="o-${k}" checked>`}</label>`).join('');
+$('opts').onchange=e=>{const t=e.target;V[t.id.slice(2)]=t.type==='checkbox'?t.checked:t.value;for(const [k] of O)if(k!=='on')$('o-'+k).disabled=!V.on;draw()};
+const settings=open=>{$('page').hidden=!open;$('set').ariaPressed=open};
+$('set').onclick=()=>settings($('page').hidden);$('back').onclick=()=>settings(false);
+$('theme').onclick=()=>{$('theme').ariaPressed=document.documentElement.classList.toggle('dark')};
+$('narrow').onclick=()=>{const n=$('app').style.maxWidth!=='';$('app').style.maxWidth=n?'':'480px';$('narrow').ariaPressed=!n};
+const root=document.documentElement,t=root.dataset.theme;
+if(t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches)$('theme').click();
+new ResizeObserver(fitAll).observe($('app'));
+draw();
+}
+</script>
+</body>
+</html>
