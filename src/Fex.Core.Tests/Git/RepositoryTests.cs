@@ -1,3 +1,4 @@
+using Akka.Actor;
 using Akka.TestKit.Xunit;
 using Fex.Core.Files;
 using Fex.Core.Git;
@@ -15,7 +16,14 @@ public sealed class RepositoryTests : TestKit
     public RepositoryTests()
         : base("akka.loglevel = WARNING")
     {
-        _service = new RepositoryService(Sys, new DeviceThreads(), Path.Combine(_box.Path, "app"), _approved.Contains, _box.Environment);
+        _service = Create("app", _approved.Contains);
+    }
+
+    private RepositoryService Create(string folder, Func<string, bool> areHooksApproved)
+    {
+        var runner = new GitRunner(Path.Combine(_box.Path, folder), _box.Environment);
+        var services = new RepositoryServices(runner, areHooksApproved);
+        return new RepositoryService(Sys, new DeviceThreads(), runner, Sys.ActorOf(Props.Create(() => new RepositoriesActor(services))));
     }
 
     protected override void AfterAll()
@@ -337,8 +345,7 @@ public sealed class RepositoryTests : TestKit
     {
         _box.Init().Commit("a");
         var fails = true;
-        var service = new RepositoryService(Sys, new DeviceThreads(), Path.Combine(_box.Path, "app2"),
-            _ => fails ? throw new InvalidOperationException("unexpected") : false, _box.Environment);
+        var service = Create("app2", _ => fails ? throw new InvalidOperationException("unexpected") : false);
         var view = new View(null!);
         view.Session = service.Open((FolderLocation)LocationParser.FromPath(_box.Repo), view.Add);
         view.Session.Show(RepositoryParts.None);

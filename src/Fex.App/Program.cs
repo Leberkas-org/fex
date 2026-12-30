@@ -1,7 +1,10 @@
 using Avalonia;
+using Avalonia.Threading;
 using Fex.App.Startup;
+using Fex.App.Updates;
 using Fex.Windows.Settings;
 using Velopack;
+using Velopack.Locators;
 
 namespace Fex.App;
 
@@ -32,7 +35,11 @@ internal static class Program
             return 0;
         using (Instance)
         {
-            var app = BuildAvaloniaApp();
+            // The dispatcher is only touched when something is posted, because the first thread to do so becomes the UI thread.
+            var host = AppHost.Start(
+                new DataFolder(Profile.DataFolder), Profile.IsInstalled(VelopackLocator.Current),
+                VelopackUpdater.For(Profile, VelopackLocator.Current), action => Dispatcher.UIThread.Post(action));
+            var app = AppBuilder.Configure(() => new App { Host = host }).UsePlatformDetect();
             var result = app.StartWithClassicDesktopLifetime(args);
 
             // Only now is everything saved. The updater waits for the end of this program.
@@ -40,7 +47,4 @@ internal static class Program
             return result;
         }
     }
-
-    public static AppBuilder BuildAvaloniaApp() =>
-        AppBuilder.Configure<App>().UsePlatformDetect();
 }

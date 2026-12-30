@@ -6,6 +6,11 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="Akka" Version="$(AkkaVersion)" />
+    <!-- Servus.Akka asks for older ones. All parts of Akka must have the same version. -->
+    <PackageVersion Include="Akka.Hosting" Version="$(AkkaVersion)" />
+    <PackageVersion Include="Akka.Streams" Version="$(AkkaVersion)" />
+    <PackageVersion Include="Servus" Version="0.35.1" />
+    <PackageVersion Include="Servus.Akka" Version="0.4.0" />
     <PackageVersion Include="Avalonia" Version="$(AvaloniaVersion)" />
     <PackageVersion Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
     <PackageVersion Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />

@@ -1,8 +1,8 @@
+using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
-using Avalonia;
-using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Fex.App.Windows;
 using Fex.Core.Settings;

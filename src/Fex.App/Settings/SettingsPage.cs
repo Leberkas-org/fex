@@ -4,7 +4,6 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Fex.App.Appearance;
-using Fex.App.Startup;
 using Fex.Core.Settings;
 
 namespace Fex.App.Settings;
@@ -24,11 +23,11 @@ internal sealed class SettingsPage : Border
     private bool _isUpdating;
 
     /// <param name="close">Closes this page.</param>
-    public SettingsPage(AppServices services, Action close)
+    public SettingsPage(SettingsFeature feature, Action<Action> post, Action close)
     {
-        _settings = services.Settings;
-        _explorerKey = services.Shell.ExplorerKey;
-        _post = services.Post;
+        _settings = feature.Store;
+        _explorerKey = feature.ExplorerKey;
+        _post = post;
         this.Themed(BackgroundProperty, "Content");
         AutomationProperties.SetName(this, "Settings");
 

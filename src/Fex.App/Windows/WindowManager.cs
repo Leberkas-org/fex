@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Fex.App.Startup;
 using Fex.App.Tabs;
 using Fex.Core.Navigation;
 using Fex.Core.Sessions;
@@ -8,7 +7,7 @@ using Fex.Core.Sessions;
 namespace Fex.App.Windows;
 
 /// <summary>All open windows, the most recently used one first.</summary>
-public sealed class WindowManager(AppServices services)
+public sealed class WindowManager(Func<ExplorerWindow> create, TabOpener opener, SessionStore session)
 {
     private readonly List<ExplorerWindow> _windows = [];
 
@@ -57,7 +56,7 @@ public sealed class WindowManager(AppServices services)
     private void Restore(bool activate)
     {
         // From back to front, so that they end up in the same order.
-        var remembered = services.Session.Resume();
+        var remembered = session.Resume();
         for (var i = remembered.Count - 1; i >= 0; i--)
         {
             var (tabs, active, placement) = remembered[i];
@@ -66,11 +65,11 @@ public sealed class WindowManager(AppServices services)
             window.Place(placement);
 
             // The active tab goes first, because the first one in a window becomes active and opens its folder.
-            window.Tabs.Add(services.OpenTab(tabs[active], isRestored: true));
+            window.Tabs.Add(opener.Open(tabs[active], isRestored: true));
             for (var j = 0; j < tabs.Count; j++)
             {
                 if (j != active)
-                    window.Tabs.Add(services.OpenTab(tabs[j], isRestored: true), j, activate: false);
+                    window.Tabs.Add(opener.Open(tabs[j], isRestored: true), j, activate: false);
             }
 
             window.Show();
@@ -80,7 +79,7 @@ public sealed class WindowManager(AppServices services)
     public ExplorerWindow Open(Location location)
     {
         var window = Create();
-        window.Tabs.Add(services.OpenTab(location));
+        window.Tabs.Add(opener.Open(location));
         if (_windows.Count > 1)
         {
             window.WindowStartupLocation = WindowStartupLocation.Manual;
@@ -121,24 +120,24 @@ public sealed class WindowManager(AppServices services)
 
     private ExplorerWindow Create()
     {
-        var window = new ExplorerWindow(services);
+        var window = create();
         _windows.Insert(0, window);
         window.Activated += (_, _) =>
         {
             if (_windows.Remove(window))
                 _windows.Insert(0, window);
-            services.Session.SaveSoon();
+            session.SaveSoon();
         };
-        window.Tabs.Changed += services.Session.SaveSoon;
-        window.Tabs.ActiveChanged += services.Session.SaveSoon;
-        window.PlacementChanged += services.Session.SaveSoon;
+        window.Tabs.Changed += session.SaveSoon;
+        window.Tabs.ActiveChanged += session.SaveSoon;
+        window.PlacementChanged += session.SaveSoon;
         window.Closed += (_, _) =>
         {
             // The tabs of the last window come back with the next start. They are still there, unless the user closed them.
             if (_windows.Count == 1 && window.Tabs.Active is not null)
-                services.Session.Freeze();
+                session.Freeze();
             _windows.Remove(window);
-            services.Session.SaveSoon();
+            session.SaveSoon();
             if (_windows.Count == 0)
                 LastClosed?.Invoke();
         };

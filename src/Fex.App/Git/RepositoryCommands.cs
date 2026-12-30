@@ -1,14 +1,15 @@
-using Fex.App.Startup;
 using Fex.App.Tabs;
 using Fex.App.Windows;
 using Fex.Core.Git;
 using Fex.Core.Navigation;
+using Fex.Core.Programs;
 using Fex.Core.Settings;
 
 namespace Fex.App.Git;
 
 /// <summary>The git commands of one window, with the questions they need.</summary>
-public sealed class RepositoryCommands(AppServices services, ExplorerWindow window, RepositoryModel model)
+public sealed class RepositoryCommands(
+    GitFeature git, SettingsStore settings, IShellLauncher launcher, ExplorerWindow window, RepositoryModel model)
 {
     private RepositoryState? State => model.State;
 
@@ -53,7 +54,7 @@ public sealed class RepositoryCommands(AppServices services, ExplorerWindow wind
     public async Task OpenWebsite(Uri address)
     {
         var tab = window.Tabs.Active;
-        if (await services.Shell.Launcher.OpenWebsite(address) is { } error)
+        if (await launcher.OpenWebsite(address) is { } error)
             tab?.ShowError(error);
     }
 
@@ -82,7 +83,7 @@ public sealed class RepositoryCommands(AppServices services, ExplorerWindow wind
         var answer = HookAnswer.None;
         while (true)
         {
-            switch (await services.Work.Track(() => repository.Session.Run(command, answer)))
+            switch (await git.Work.Track(() => repository.Session.Run(command, answer)))
             {
                 case GitResult.Done:
                     return true;
@@ -108,7 +109,7 @@ public sealed class RepositoryCommands(AppServices services, ExplorerWindow wind
                             answer = HookAnswer.Skip;
                             break;
                         case 1:
-                            services.Settings.ApproveHooks(repository.Root, true);
+                            settings.ApproveHooks(repository.Root, true);
                             answer = HookAnswer.Run;
                             break;
                         default:
@@ -172,7 +173,7 @@ public sealed class RepositoryCommands(AppServices services, ExplorerWindow wind
         string? root;
         try
         {
-            root = await services.Repositories.FindRoot(folder);
+            root = await git.Repositories.FindRoot(folder);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or TimeoutException)
         {
@@ -188,7 +189,7 @@ public sealed class RepositoryCommands(AppServices services, ExplorerWindow wind
 
     private async Task Clone(TabViewModel tab, FolderLocation folder, GitAddress address)
     {
-        switch (await services.Clones.Run(address, folder))
+        switch (await git.Clones.Run(address, folder))
         {
             case GitResult.Done when tab.Location.Equals(folder):
                 tab.Navigate(folder.Child(address.Name));

@@ -5,8 +5,9 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Fex.App.Appearance;
 using Fex.App.Git;
-using Fex.App.Startup;
+using Fex.App.Programs;
 using Fex.App.Tabs;
+using Fex.App.Updates;
 using Fex.App.Windows;
 using Fex.Core.Files;
 using Fex.Core.Navigation;
@@ -19,18 +20,22 @@ public sealed class FileCommandBar : Border
 {
     private readonly ExplorerWindow _window;
     private readonly SettingsStore _settings;
-    private readonly AppServices _services;
+    private readonly ImageCache _images;
+    private readonly ProgramSearch _programs;
+    private readonly AppUpdates _updates;
     private readonly Button _new, _cut, _copy, _paste, _rename, _delete;
     private readonly TextBlock _branchName = new() { FontSize = 12, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 180 };
     private readonly TextBlock _branchCounts = new() { FontSize = 12 };
     private readonly StackPanel _git, _edit;
     private readonly List<TextBlock> _gitTexts = [], _otherTexts = [];
 
-    public FileCommandBar(ExplorerWindow window, AppServices services)
+    public FileCommandBar(ExplorerWindow window, SettingsStore settings, ImageCache images, ProgramSearch programs, AppUpdates updates)
     {
         _window = window;
-        _services = services;
-        _settings = services.Settings;
+        _settings = settings;
+        _images = images;
+        _programs = programs;
+        _updates = updates;
         Height = 44;
         Padding = new Thickness(8, 0);
         BorderThickness = new Thickness(0, 1, 0, 1);
@@ -74,7 +79,7 @@ public sealed class FileCommandBar : Border
         ClaudeCode.Margin = new Thickness(0, 0, 4, 0);
         ClaudeCode.IsVisible = false;
         DockPanel.SetDock(ClaudeCode, Dock.Right);
-        Restart = Ui.IconButton("", "Restart to update", services.Updates.Restart);
+        Restart = Ui.IconButton("", "Restart to update", updates.Restart);
         AddText(Restart, "\uE777", "Restart to update");
         ToolTip.SetShowOnDisabled(Restart, true);
         DockPanel.SetDock(Restart, Dock.Right);
@@ -169,7 +174,7 @@ public sealed class FileCommandBar : Border
     /// <summary>Follows the search for new versions and the operations that a restart would interrupt.</summary>
     internal void UpdateRestart()
     {
-        var updates = _services.Updates;
+        var updates = _updates;
         Restart.IsVisible = updates.Version is not null;
         Restart.IsEnabled = updates.CanRestart;
         var tip = updates.CanRestart
@@ -244,7 +249,7 @@ public sealed class FileCommandBar : Border
 
     private void UpdatePrograms(TabViewModel tab)
     {
-        var (editor, console) = (_services.Programs.Editor, _services.Programs.Console);
+        var (editor, console) = (_programs.Editor, _programs.Console);
         var isFolder = tab.Location is FolderLocation;
         ShowProgram(Editor, editor, "\uE943", isFolder);
         PowerShell.IsEnabled = isFolder && console is not null;
@@ -261,7 +266,7 @@ public sealed class FileCommandBar : Border
         {
             button.Tag = program;
             var item = new FolderItem(Path.GetFileName(program), program, FileAttributes.Normal, 0, default);
-            button.Content = item.Extension == ".exe" ? new ItemIcon(_services.Images, item) { Fallback = fallback } : Ui.Glyph(fallback);
+            button.Content = item.Extension == ".exe" ? new ItemIcon(_images, item) { Fallback = fallback } : Ui.Glyph(fallback);
         }
 
         button.IsVisible = program is not null;

@@ -2,7 +2,7 @@
 
 A plugin turns a file into data, and fex displays it. The contract is the project `Fex.Previews.Abstractions`; a plugin needs nothing else.
 
-Version 1 only has internal plugins. They are registered in `AppServices` with `PreviewPlugins.Add(new MyPlugin())`.
+Version 1 only has internal plugins. They are registered in `PreviewsSetup` with `plugins.Add(new MyPlugin())`.
 
 ## Example
 

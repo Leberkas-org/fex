@@ -41,7 +41,7 @@ internal sealed class ErrorGuard(string folder, Action<string> show)
         return true;
     }
 
-    private void Write(object error)
+    internal void Write(object error)
     {
         try
         {

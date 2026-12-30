@@ -7,48 +7,66 @@ using Fex.App.Appearance;
 using Fex.App.Startup;
 using Fex.App.Updates;
 using Fex.App.Windows;
-using Fex.Core.Settings;
-using Fex.Windows.Navigation;
-using Velopack.Locators;
+using Fex.Core.ContextMenu;
+using Fex.Core.Sessions;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Fex.App;
 
 public sealed partial class App : Application
 {
-    private AppServices? _services;
+    private WindowManager? _windows;
+    private AppUpdates? _updates;
+
+    /// <summary>Null in tests, which start the parts they need themselves.</summary>
+    internal AppHost? Host { get; init; }
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     public override void OnFrameworkInitializationCompleted()
     {
         Palette.Start(this);
-        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-            Start(desktop);
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop && Host is not null)
+            Start(desktop, Host);
         base.OnFrameworkInitializationCompleted();
     }
 
-    private void Start(IClassicDesktopStyleApplicationLifetime desktop)
+    private void Start(IClassicDesktopStyleApplicationLifetime desktop, AppHost host)
     {
-        var folder = Program.Profile.DataFolder;
-        new ErrorGuard(folder, message => Dispatcher.UIThread.Post(() => _services?.Windows.ShowError(message))).Start(Dispatcher.UIThread);
-        _services = new AppServices(
-            ShellServices.ForWindows(Program.Profile.IsInstalled(VelopackLocator.Current)),
-            new SettingsStore(folder, KnownFolders.ForQuickAccess),
-            folder,
-            KnownFolders.Defaults(),
-            action => Dispatcher.UIThread.Post(action),
-            updater: VelopackUpdater.For(Program.Profile, VelopackLocator.Current));
-
+        var guard = new ErrorGuard(Program.Profile.DataFolder, message => Dispatcher.UIThread.Post(() => _windows?.ShowError(message)));
+        guard.Start(Dispatcher.UIThread);
         desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-        _services.Windows.PointerPosition = PointerPosition.Get;
+
+        IServiceProvider services;
+        try
+        {
+            services = host.WaitForStart();
+        }
+        catch (Exception e)
+        {
+            // Without a window, the user would only see that nothing happens.
+            guard.Write(e);
+            var message = new ChoiceWindow("fex could not start.", [e.Message, $"The details are in {guard.File}"], ["Close"])
+            {
+                ShowInTaskbar = true, WindowStartupLocation = WindowStartupLocation.CenterScreen,
+            };
+            message.Closed += (_, _) => desktop.Shutdown(1);
+            message.Show();
+            return;
+        }
+
+        var session = services.GetRequiredService<SessionStore>();
+        _windows = services.GetRequiredService<WindowManager>();
+        _updates = services.GetRequiredService<AppUpdates>();
+        _windows.PointerPosition = PointerPosition.Get;
         var isEnding = false;
-        _services.Windows.LastClosed += () =>
+        _windows.LastClosed += () =>
         {
             if (!isEnding)
                 desktop.Shutdown();
         };
 
-        _services.Updates.Restarting += () =>
+        _updates.Restarting += () =>
         {
             isEnding = true;
             desktop.Shutdown();
@@ -58,25 +76,25 @@ public sealed partial class App : Application
         desktop.ShutdownRequested += (_, _) =>
         {
             isEnding = true;
-            _services.Updates.OnWindowsEnding();
-            _services.Session.Freeze();
+            _updates.OnWindowsEnding();
+            session.Freeze();
         };
-        desktop.Exit += (_, _) => _services.Dispose();
+        desktop.Exit += (_, _) => host.Stop();
 
         Open(desktop.Args ?? []);
 
         // Late enough not to slow down the start, and usually before the first right-click.
-        DispatcherTimer.RunOnce(() => _ = _services.Shell.Menu.Prepare(), TimeSpan.FromSeconds(1));
-        _services.Updates.Start();
+        DispatcherTimer.RunOnce(() => _ = services.GetRequiredService<IShellMenu>().Prepare(), TimeSpan.FromSeconds(1));
+        _updates.Start();
         Program.Instance?.Listen(arguments => Dispatcher.UIThread.Post(() => Open(arguments)));
     }
 
     /// <summary>Call after the app has ended. Does nothing if there is no update, or if it has to wait.</summary>
-    internal void InstallUpdate() => _services?.Updates.InstallAfterExit();
+    internal void InstallUpdate() => _updates?.InstallAfterExit();
 
     /// <summary>Opens a window for a start of the app, whether it is the first one or not.</summary>
     private void Open(IReadOnlyList<string> arguments)
     {
-        _services?.Windows.Launch(arguments).Activate();
+        _windows?.Launch(arguments).Activate();
     }
 }

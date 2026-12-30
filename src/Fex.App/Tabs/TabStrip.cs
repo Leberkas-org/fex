@@ -7,7 +7,7 @@ using Avalonia.Media;
 using Fex.App.Appearance;
 using Fex.App.Files;
 using Fex.App.Navigation;
-using Fex.App.Startup;
+using Fex.App.Windows;
 
 namespace Fex.App.Tabs;
 
@@ -17,16 +17,18 @@ public sealed class TabStrip : Panel
     public const double StripHeight = 40;
     private const double MaxTabWidth = 240, MinTabWidth = 60, NewTabWidth = 40;
 
-    private readonly AppServices _services;
+    private readonly WindowManager _windows;
+    private readonly ImageCache _images;
     private readonly TabCollection _tabs;
     private readonly Button _newTab;
     private readonly Border _marker;
     private TabDrag? _drag;
     private int? _markerIndex;
 
-    public TabStrip(AppServices services, TabCollection tabs, Action newTab, Action<TabViewModel> close)
+    public TabStrip(WindowManager windows, ImageCache images, TabCollection tabs, Action newTab, Action<TabViewModel> close)
     {
-        _services = services;
+        _windows = windows;
+        _images = images;
         _tabs = tabs;
         CloseTab = close;
         Height = StripHeight;
@@ -78,7 +80,7 @@ public sealed class TabStrip : Panel
         }
 
         foreach (var tab in _tabs.All.Where(t => Children.OfType<TabItemView>().All(v => v.Tab != t)).ToList())
-            Children.Add(new TabItemView(_services, this, tab));
+            Children.Add(new TabItemView(_images, this, tab));
 
         if (!Children.Contains(_newTab))
             Children.AddRange([_newTab, _marker]);
@@ -124,7 +126,7 @@ public sealed class TabStrip : Panel
         if (TopLevel.GetTopLevel(this) is not Windows.ExplorerWindow window)
             return;
         window.CloseSettings();
-        _drag = new TabDrag(_services.Windows, window, view.Tab, ScreenPosition(e), e.GetPosition(view));
+        _drag = new TabDrag(_windows, window, view.Tab, ScreenPosition(e), e.GetPosition(view));
         e.Pointer.Capture(this);
     }
 
@@ -159,22 +161,22 @@ public sealed class TabStrip : Panel
     }
 
     private PixelPoint ScreenPosition(PointerEventArgs e) =>
-        _services.Windows.PointerPosition?.Invoke() ?? this.PointToScreen(e.GetPosition(this));
+        _windows.PointerPosition?.Invoke() ?? this.PointToScreen(e.GetPosition(this));
 }
 
 /// <summary>One tab with icon, title and close button.</summary>
 internal sealed class TabItemView : Border
 {
-    private readonly AppServices _services;
+    private readonly ImageCache _images;
     private readonly TabStrip _strip;
     private readonly ContentControl _icon = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _title;
     private bool _isActive;
     private bool _hasOpened;
 
-    public TabItemView(AppServices services, TabStrip strip, TabViewModel tab)
+    public TabItemView(ImageCache images, TabStrip strip, TabViewModel tab)
     {
-        _services = services;
+        _images = images;
         _strip = strip;
         Tab = tab;
         CornerRadius = new CornerRadius(8, 8, 0, 0);
@@ -222,7 +224,7 @@ internal sealed class TabItemView : Border
             return;
         _title.Text = name;
         _hasOpened = Tab.HasOpened;
-        _icon.Content = new ItemIcon(_services.Images, AddressBar.IconItem(Tab.Location, _hasOpened));
+        _icon.Content = new ItemIcon(_images, AddressBar.IconItem(Tab.Location, _hasOpened));
         ToolTip.SetTip(this, Tab.Location.Address);
         AutomationProperties.SetName(this, name);
     }

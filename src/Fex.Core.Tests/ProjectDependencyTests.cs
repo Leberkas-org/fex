@@ -11,6 +11,7 @@ public sealed class ProjectDependencyTests
     [InlineData("Fex.Previews.BuiltIn", "Fex.Previews.Abstractions,Markdig,SkiaSharp,Svg.Skia,TextMateSharp.Grammars")]
     [InlineData("Fex.Core", "Akka,Fex.Previews.Abstractions")]
     [InlineData("Fex.Windows", "Fex.Core")]
+    [InlineData("Fex.App", "Akka,Akka.Hosting,Akka.Streams,Avalonia,Avalonia.Desktop,Avalonia.Themes.Fluent,Fex.Core,Fex.Previews.BuiltIn,Fex.Windows,Servus,Servus.Akka,Velopack")]
     public void Project_references_only_what_the_design_allows(string project, string allowed)
     {
         var file = Path.Combine(SourceRoot(), project, project + ".csproj");

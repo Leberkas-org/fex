@@ -14,12 +14,14 @@ using Fex.App.Files;
 using Fex.App.Git;
 using Fex.App.Navigation;
 using Fex.App.Previews;
+using Fex.App.Programs;
 using Fex.App.Settings;
-using Fex.App.Startup;
 using Fex.App.Tabs;
+using Fex.App.Updates;
 using Fex.Core.Files;
 using Fex.Core.Git;
 using Fex.Core.Navigation;
+using Fex.Core.Previews;
 using Fex.Core.Sessions;
 using Fex.Core.Settings;
 using Fex.Previews.BuiltIn;
@@ -35,7 +37,14 @@ public sealed class ExplorerWindow : Window
         FolderViewMode.MediumIcons, FolderViewMode.LargeIcons, FolderViewMode.ExtraLargeIcons,
     ];
 
-    private readonly AppServices _services;
+    private readonly FilesFeature _filesFeature;
+    private readonly ProgramsFeature _programs;
+    private readonly SettingsFeature _settingsFeature;
+    private readonly SettingsStore _settings;
+    private readonly TabOpener _opener;
+    private readonly AppUpdates _updates;
+    private readonly WindowManager _windows;
+    private readonly Action<Action> _post;
     private readonly FileListPane _files;
     private readonly AddressBar _address;
     private readonly NavigationPane _navigation;
@@ -58,10 +67,20 @@ public sealed class ExplorerWindow : Window
     private WindowState _beforeFullScreen;
     private bool _placementChanging;
 
-    public ExplorerWindow(AppServices services)
+    /// <param name="post">Runs an action on the UI thread.</param>
+    public ExplorerWindow(
+        FilesFeature files, NavigationFeature navigation, TabOpener opener, GitFeature git, PreviewService previews, ProgramsFeature programs,
+        SettingsFeature settingsFeature, AppUpdates updates, WindowManager windows, Action<Action> post)
     {
-        _services = services;
-        var settings = services.Settings.Current;
+        _filesFeature = files;
+        _programs = programs;
+        _settingsFeature = settingsFeature;
+        _settings = settingsFeature.Store;
+        _opener = opener;
+        _updates = updates;
+        _windows = windows;
+        _post = post;
+        var settings = _settings.Current;
         Title = "fex";
         Width = settings.WindowWidth;
         Height = settings.WindowHeight;
@@ -80,21 +99,21 @@ public sealed class ExplorerWindow : Window
         this.Themed(BackgroundProperty, "Window").Themed(ForegroundProperty, "Text");
 
         Tabs = new TabCollection();
-        Strip = new TabStrip(services, Tabs, () => Execute(AppCommand.NewTab), CloseTab);
-        _files = new FileListPane(new FileListView(services.Images, services.Settings, services.Shell.TypeNames));
-        Files = new FileCommands(services, this, List);
-        _address = new AddressBar(services);
+        Strip = new TabStrip(windows, files.Images, Tabs, () => Execute(AppCommand.NewTab), CloseTab);
+        _files = new FileListPane(new FileListView(files.Images, _settings, files.TypeNames));
+        Files = new FileCommands(files, programs, _settings, opener, this, List);
+        _address = new AddressBar(files, navigation.Subfolders);
         _address.Finished += FocusList;
-        _navigation = new NavigationPane(services);
-        Repository = new RepositoryModel(services.Repositories, services.Settings, services.Post);
-        Git = new RepositoryCommands(services, this, Repository);
+        _navigation = new NavigationPane(navigation, files, _settings, post);
+        Repository = new RepositoryModel(git.Repositories, _settings, post);
+        Git = new RepositoryCommands(git, _settings, programs.Launcher, this, Repository);
         _address.RepositoryEntered += address => _ = Git.Use(address);
-        _commands = new FileCommandBar(this, services);
-        _activity = new ActivityBar(Repository, services.Clones);
-        Preview = new PreviewPane(services.Previews, services.Post, path => services.Programs.Console?.RunnerOf(path));
+        _commands = new FileCommandBar(this, _settings, files.Images, programs.Search, updates);
+        _activity = new ActivityBar(Repository, git.Clones);
+        Preview = new PreviewPane(previews, post, path => programs.Search.Console?.RunnerOf(path));
         Preview.LinkActivated += (document, address) => _ = FollowLink(document, address);
         Preview.RunRequested += path => _ = Files.RunScript(path);
-        RepositoryPane = new RepositoryPane(Repository, Git, services) { IsVisible = false };
+        RepositoryPane = new RepositoryPane(Repository, Git, _settings, git.Portraits) { IsVisible = false };
         RepositoryPane.Changes.OpenRequested += Reveal;
         _side = new Panel { Children = { Preview, RepositoryPane } };
 
@@ -113,10 +132,10 @@ public sealed class ExplorerWindow : Window
         Tabs.ActiveChanged += CloseSettings;
         Tabs.Changed += UpdateTitle;
         Tabs.Changed += CloseSettings;
-        services.Settings.Changed += OnSettingsChanged;
+        _settings.Changed += OnSettingsChanged;
         Repository.Changed += UpdateSelection;
-        services.Programs.Changed += UpdatePrograms;
-        services.Updates.Changed += _commands.UpdateRestart;
+        programs.Search.Changed += UpdatePrograms;
+        updates.Changed += _commands.UpdateRestart;
         ConnectList();
 
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
@@ -131,13 +150,13 @@ public sealed class ExplorerWindow : Window
         {
             FocusList();
             isOpened = true;
-            services.Programs.Start();
+            programs.Search.Start();
         };
         Activated += (_, _) =>
         {
             ShowCutItems();
             if (isOpened)
-                services.Programs.Start();
+                programs.Search.Start();
             SettingsPage?.ReadExplorerKey();
         };
         UpdatePreviewVisibility();
@@ -360,7 +379,7 @@ public sealed class ExplorerWindow : Window
     {
         if (SettingsPage is not null)
             return;
-        SettingsPage = new SettingsPage(_services, CloseSettings);
+        SettingsPage = new SettingsPage(_settingsFeature, _post, CloseSettings);
         _content.Children[0].IsVisible = false;
         _content.Children.Add(SettingsPage);
         SettingsPage.Back.Focus();
@@ -468,7 +487,7 @@ public sealed class ExplorerWindow : Window
         _commands.Update(tab, Files);
 
         // A hidden pane creates no previews and reads no history.
-        var isShown = _services.Settings.Current.ShowPreviewPane;
+        var isShown = _settings.Current.ShowPreviewPane;
         var file = isShown && selected is [{ IsFolder: false } only] ? only : null;
         var isRepository = isShown && file is null && Repository.State is not null;
         Preview.Show(file);
@@ -509,7 +528,7 @@ public sealed class ExplorerWindow : Window
 
     private void UpdatePreviewVisibility()
     {
-        var settings = _services.Settings.Current;
+        var settings = _settings.Current;
         var column = _body.ColumnDefinitions[4];
         if (_side.IsVisible == settings.ShowPreviewPane && column.MinWidth > 0 == settings.ShowPreviewPane)
             return;
@@ -521,9 +540,9 @@ public sealed class ExplorerWindow : Window
     /// <summary>Dims cut items. The clipboard may have changed since, which Windows does not tell anyone.</summary>
     public void ShowCutItems()
     {
-        var clipboard = _services.Shell.Clipboard;
+        var clipboard = _filesFeature.Clipboard;
         var cut = clipboard.IsOwn && clipboard.Get() is { IsCut: true } files ? files.Paths : [];
-        foreach (var window in _services.Windows.All)
+        foreach (var window in _windows.All)
             window.List.CutPaths = cut.ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
@@ -581,16 +600,16 @@ public sealed class ExplorerWindow : Window
                 _filter.SelectAll();
                 break;
             case AppCommand.Cancel: Cancel(tab); break;
-            case AppCommand.NewTab: Tabs.Add(_services.OpenTab(tab.Location)); break;
+            case AppCommand.NewTab: Tabs.Add(_opener.Open(tab.Location)); break;
             case AppCommand.CloseTab: CloseTab(tab); break;
-            case AppCommand.NewWindow: _services.Windows.Open(tab.Location); break;
+            case AppCommand.NewWindow: _windows.Open(tab.Location); break;
             case AppCommand.NextTab: Tabs.ActivateNeighbour(1); break;
             case AppCommand.PreviousTab: Tabs.ActivateNeighbour(-1); break;
             case AppCommand.GoToTab: Tabs.ActivateNumber(argument); break;
             case AppCommand.SelectAll: tab.Selection.SelectAll(); break;
             case AppCommand.SetView: tab.SetMode((FolderViewMode)argument); break;
             case AppCommand.TogglePreview:
-                _services.Settings.Update(s => s with { ShowPreviewPane = !s.ShowPreviewPane });
+                _settings.Update(s => s with { ShowPreviewPane = !s.ShowPreviewPane });
                 break;
             case AppCommand.FullScreen: ToggleFullScreen(); break;
             case AppCommand.Settings: OpenSettings(); break;
@@ -647,7 +666,7 @@ public sealed class ExplorerWindow : Window
             tab.Selection.Clear();
     }
 
-    private void OpenInNewTab(Location location) => Tabs.Add(_services.OpenTab(location), activate: false);
+    private void OpenInNewTab(Location location) => Tabs.Add(_opener.Open(location), activate: false);
 
     private void CloseTab(TabViewModel tab)
     {
@@ -661,10 +680,10 @@ public sealed class ExplorerWindow : Window
     {
         if (node.Location is not FolderLocation folder)
             return;
-        var isPinned = _services.Settings.Pins.Contains(folder);
+        var isPinned = _settings.Pins.Contains(folder);
         var menu = new MenuFlyout();
         Add("Open in new tab", () => OpenInNewTab(folder));
-        Add("Open in new window", () => _services.Windows.Open(folder));
+        Add("Open in new window", () => _windows.Open(folder));
         Add(isPinned ? "Unpin from Quick access" : "Pin to Quick access", () => TogglePin(folder));
         menu.ShowAt(at, atPointer);
 
@@ -678,10 +697,10 @@ public sealed class ExplorerWindow : Window
 
     public void TogglePin(FolderLocation folder)
     {
-        if (_services.Settings.Pins.Contains(folder))
-            _services.Settings.Unpin(folder);
+        if (_settings.Pins.Contains(folder))
+            _settings.Unpin(folder);
         else
-            _services.Settings.Pin(folder);
+            _settings.Pin(folder);
     }
 
     /// <summary>Asks a question with two answers. Closing the dialog counts as the second one.</summary>
@@ -716,7 +735,7 @@ public sealed class ExplorerWindow : Window
             return;
         if (DocumentLink.IsWeb(address, out var web))
         {
-            if (await _services.Shell.Launcher.OpenWebsite(web) is { } error)
+            if (await _programs.Launcher.OpenWebsite(web) is { } error)
                 tab.ShowError(error);
             return;
         }
@@ -775,7 +794,7 @@ public sealed class ExplorerWindow : Window
             return;
         try
         {
-            _services.Shell.DragSource.Drag([.. items.Select(i => i.Path)]);
+            _filesFeature.DragSource.Drag([.. items.Select(i => i.Path)]);
         }
         catch (Exception e) when (e is System.Runtime.InteropServices.COMException or IOException)
         {
@@ -894,7 +913,7 @@ public sealed class ExplorerWindow : Window
         e.Handled = true;
         if (pin is { } pinned)
         {
-            _services.Settings.PinAt(pinned.Index, pinned.Folders);
+            _settings.PinAt(pinned.Index, pinned.Folders);
             e.DragEffects = DragDropEffects.Link;
             return;
         }
@@ -996,9 +1015,9 @@ public sealed class ExplorerWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         base.OnClosed(e);
-        _services.Settings.Changed -= OnSettingsChanged;
-        _services.Programs.Changed -= UpdatePrograms;
-        _services.Updates.Changed -= _commands.UpdateRestart;
+        _settings.Changed -= OnSettingsChanged;
+        _programs.Search.Changed -= UpdatePrograms;
+        _updates.Changed -= _commands.UpdateRestart;
         Preview.Dispose();
         _activity.Close();
         Repository.Dispose();
@@ -1012,7 +1031,7 @@ public sealed class ExplorerWindow : Window
     protected override void OnClosing(WindowClosingEventArgs e)
     {
         base.OnClosing(e);
-        _services.Settings.Update(s => s with
+        _settings.Update(s => s with
         {
             IsMaximized = WindowState == WindowState.Maximized,
             WindowWidth = WindowState == WindowState.Normal ? Bounds.Width : s.WindowWidth,

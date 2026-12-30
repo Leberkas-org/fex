@@ -32,15 +32,17 @@ public sealed class Clones(RepositoryService repositories, RunningWork work, Act
         var clone = new Clone(address);
         _running.Add(clone);
         Changed?.Invoke();
-        var task = work.Track(() => repositories.Clone(address, parent, text => post(() =>
+        var task = repositories.Clone(address, parent, text => post(() =>
         {
             clone.Progress = text;
             Changed?.Invoke();
-        }), clone.Cancellation.Token));
+        }), clone.Cancellation.Token);
+
+        // Not the tracked one: it ends on the UI thread, which waits for this at the end of the app.
         _tasks.Add(task);
         try
         {
-            return await task;
+            return await work.Track(() => task);
         }
         finally
         {

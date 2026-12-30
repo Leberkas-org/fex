@@ -18,14 +18,14 @@ Groups 1 to 3 are one commit each. All tests pass after every group. Tests run h
 
 ## 3. Start with Servus
 
-- [ ] 3.1 Add the packages with fixed versions, and leave `aspnetcorev2_inprocess.dll` out of the output; verify the published app starts without it and publishing gives no new warnings
-- [ ] 3.2 Add a setup container per slice, and one for the actor system with the two lasting actors; verify a test creates every registered service, and the log level is that of today
-- [ ] 3.3 Replace `AppServices` and `ShellServices` in the windows and their parts; verify both are gone and all app tests pass with the containers of the real program
-- [ ] 3.4 Start the host in `Program` as in design decision 3; verify tests cover a second start without a host, a failing start with a message, and that nothing of the UI is created on another thread
-- [ ] 3.5 End in the order of design decision 7; verify a test covers the order, and that an update is only installed after the host has stopped
-- [ ] 3.6 Extend `ProjectDependencyTests` to the app; verify it fails when the core refers to Servus
+- [x] 3.1 Add the packages with fixed versions, and leave `aspnetcorev2_inprocess.dll` out of the output; verify the published app starts without it and publishing gives no new warnings
+- [x] 3.2 Add a setup container per slice, and one for the actor system with the two lasting actors; verify a test creates every registered service, and the log level is that of today
+- [x] 3.3 Replace `AppServices` and `ShellServices` in the windows and their parts; verify both are gone and all app tests pass with the containers of the real program
+- [x] 3.4 Start the host in `Program` as in design decision 3; verify tests cover a second start without a host, a failing start with a message, and that nothing of the UI is created on another thread
+- [x] 3.5 End in the order of design decision 7; verify a test covers the order, and that an update is only installed after the host has stopped
+- [x] 3.6 Extend `ProjectDependencyTests` to the app; verify it fails when the core refers to Servus
 
 ## 4. Integration checks
 
-- [ ] 4.1 Check the published app on the invisible desktop: windows, a file operation, Git, a preview, a second start, and signing out of Windows; verify all behave as before
-- [ ] 4.2 Measure as in 1.1 and record it in `docs/performance.md`; verify the start stays below 500 ms and its median grows by at most 20 ms, or stop for a decision
+- [x] 4.1 Check the published app on the invisible desktop: windows, a file operation, Git, a preview, a second start, and signing out of Windows; verify all behave as before
+- [x] 4.2 Measure as in 1.1 and record it in `docs/performance.md`; verify the start stays below 500 ms and its median grows by at most 20 ms, or stop for a decision

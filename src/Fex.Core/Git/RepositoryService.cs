@@ -32,18 +32,13 @@ public sealed class RepositoryService
     private readonly GitRunner _runner;
     private readonly IActorRef _repositories;
 
-    /// <param name="folder">Belongs to the app, for its own files.</param>
-    /// <param name="areHooksApproved">Whether the user always allows the hooks of this root. Called on any thread.</param>
-    /// <param name="environment">Replaces variables of this program. For tests.</param>
-    public RepositoryService(
-        ActorSystem system, DeviceThreads threads, string folder, Func<string, bool> areHooksApproved,
-        IReadOnlyDictionary<string, string?>? environment = null)
+    /// <param name="repositories">The <see cref="RepositoriesActor"/>.</param>
+    internal RepositoryService(ActorSystem system, DeviceThreads threads, GitRunner runner, IActorRef repositories)
     {
         _system = system;
         _threads = threads;
-        _runner = new GitRunner(folder, environment);
-        var services = new RepositoryServices(_runner, areHooksApproved);
-        _repositories = system.ActorOf(Props.Create(() => new RepositoriesActor(services)));
+        _runner = runner;
+        _repositories = repositories;
     }
 
     /// <summary>Follows the repository that a folder lies in.</summary>

@@ -12,7 +12,8 @@ public sealed class FileOperationsTests : IDisposable
     private readonly TempFolder _temp = new();
     private readonly FileOperations _operations;
 
-    public FileOperationsTests() => _operations = new(_system, new FileOperationRunner(), FileOperationOptions.Silent);
+    public FileOperationsTests() => _operations = new(
+        _system.ActorOf(Props.Create(() => new OperationsActor(new FileOperationRunner(), FileOperationOptions.Silent))));
 
     public void Dispose()
     {

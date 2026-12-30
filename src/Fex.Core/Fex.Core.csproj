@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <InternalsVisibleTo Include="fex" />
     <InternalsVisibleTo Include="Fex.Core.Tests" />
+    <InternalsVisibleTo Include="Fex.Windows.Tests" />
     <InternalsVisibleTo Include="Fex.App.Tests" />
   </ItemGroup>
   <ItemGroup>

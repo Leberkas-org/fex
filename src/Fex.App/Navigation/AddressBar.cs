@@ -5,7 +5,6 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Fex.App.Appearance;
 using Fex.App.Files;
-using Fex.App.Startup;
 using Fex.App.Tabs;
 using Fex.Core.Files;
 using Fex.Core.Git;
@@ -16,7 +15,8 @@ namespace Fex.App.Navigation;
 /// <summary>Shows the location as clickable segments, or as text while it is edited.</summary>
 public sealed class AddressBar : Border
 {
-    private readonly AppServices _services;
+    private readonly FilesFeature _files;
+    private readonly SubfolderReader _subfolders;
     private readonly SegmentsPanel _segments = new();
     private readonly TextBox _editor;
     private readonly Border _progress;
@@ -24,9 +24,10 @@ public sealed class AddressBar : Border
     private Location? _shown;
     private bool _hasOpened;
 
-    public AddressBar(AppServices services)
+    public AddressBar(FilesFeature files, SubfolderReader subfolders)
     {
-        _services = services;
+        _files = files;
+        _subfolders = subfolders;
         Height = 32;
         CornerRadius = new CornerRadius(4);
         BorderThickness = new Thickness(1);
@@ -135,7 +136,7 @@ public sealed class AddressBar : Border
         (_shown, _hasOpened) = (location, hasOpened);
 
         _segments.Children.Clear();
-        _segments.Children.Add(new ItemIcon(_services.Images, IconItem(location, hasOpened)) { Margin = new Thickness(10, 0, 4, 0) });
+        _segments.Children.Add(new ItemIcon(_files.Images, IconItem(location, hasOpened)) { Margin = new Thickness(10, 0, 4, 0) });
         foreach (var segment in location.Segments())
         {
             var button = Ui.FlatButton(new TextBlock { Text = segment.DisplayName }, () => _tab?.Navigate(segment));
@@ -171,7 +172,7 @@ public sealed class AddressBar : Border
         IReadOnlyList<FolderItem> folders;
         try
         {
-            folders = await _services.ReadSubfolders(segment);
+            folders = await _subfolders.Read(segment);
         }
         catch (FolderUnavailableException e)
         {
@@ -185,7 +186,7 @@ public sealed class AddressBar : Border
             var item = new MenuItem
             {
                 Header = new TextBlock { Text = ItemText(folder) },
-                Icon = new ItemIcon(_services.Images, folder),
+                Icon = new ItemIcon(_files.Images, folder),
             };
             item.Click += (_, _) => _tab?.Navigate(LocationParser.FromPath(folder.Path));
             menu.Items.Add(item);
@@ -196,7 +197,7 @@ public sealed class AddressBar : Border
         menu.ShowAt(arrow);
     }
 
-    private string ItemText(FolderItem folder) => Files.ItemText.Name(folder, true, _services.Shell.TypeNames.GetTypeName);
+    private string ItemText(FolderItem folder) => Files.ItemText.Name(folder, true, _files.TypeNames.GetTypeName);
 
     /// <summary>Lays out segments from left to right. If there is not enough room, the outermost ones are left out.</summary>
     internal sealed class SegmentsPanel : Panel

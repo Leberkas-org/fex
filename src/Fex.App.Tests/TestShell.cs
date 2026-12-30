@@ -6,12 +6,16 @@ using Fex.App.Updates;
 using Fex.App.Windows;
 using Fex.Core.ContextMenu;
 using Fex.Core.Files;
+using Fex.Core.Git;
 using Fex.Core.Navigation;
 using Fex.Core.Programs;
 using Fex.Core.Settings;
 using Fex.Core.Tests;
 using Fex.Core.Tests.Git;
 using Fex.Windows.Files;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Servus.Application.Startup;
 
 namespace Fex.App.Tests;
 
@@ -24,7 +28,7 @@ public sealed class TestShell : IDisposable, IShellLauncher, IShellMenu, IFileCl
 {
     private readonly TempFolder _settingsFolder = new();
     private readonly TestAreaGuard _runner;
-    private readonly List<AppServices> _earlier = [];
+    private readonly List<RunningApp> _earlier = [];
     private readonly GitSandbox _git = new();
     private ClipboardFiles? _clipboard;
     private bool _isOwn;
@@ -35,11 +39,38 @@ public sealed class TestShell : IDisposable, IShellLauncher, IShellMenu, IFileCl
         Services = Start();
     }
 
-    private AppServices Start() => new(
-        new ShellServices(new ShellImages(), this, this, this, this, this, new ShellTypeNames(), this, new ExplorerNameComparer(),
-            IsInstalled ? this : null, this),
-        new SettingsStore(_settingsFolder.Path, () => [Temp.Path]), _settingsFolder.Path, Defaults,
-        action => Dispatcher.UIThread.Post(action), reader => Reader = new GatedReader(reader), _git.Environment, Web, Updater, Clock);
+    private RunningApp Start() => new(AppHost.Start(
+        new DataFolder(_settingsFolder.Path), isInstalled: false, updater: null, action => Dispatcher.UIThread.Post(action), new StandIns(this)));
+
+    /// <summary>Takes the place of everything that would leave traces outside of the test.</summary>
+    private sealed class StandIns(TestShell shell) : IServiceSetupContainer
+    {
+        public void SetupServices(IServiceCollection services, IConfiguration configuration)
+        {
+            shell.Registered = [.. services];
+            services.AddSingleton<IShellLauncher>(shell);
+            services.AddSingleton<IShellMenu>(shell);
+            services.AddSingleton<IFileClipboard>(shell);
+            services.AddSingleton<IFileDragSource>(shell);
+            services.AddSingleton<IFileOperationRunner>(shell);
+            services.AddSingleton<IExternalEditor>(shell);
+            services.AddSingleton<ITerminal>(shell);
+            if (shell.IsInstalled)
+                services.AddSingleton<IExplorerKey>(shell);
+            if (shell.Updater is not null)
+                services.AddSingleton(shell.Updater);
+            services.AddSingleton<TimeProvider>(shell.Clock);
+            services.AddSingleton(shell.Defaults);
+            services.AddSingleton(_ => new SettingsStore(shell._settingsFolder.Path, () => [shell.Temp.Path]));
+            services.AddSingleton<IFolderReader>(p => shell.Reader = new GatedReader(p.GetRequiredService<LocationReader>()));
+            services.AddSingleton(_ => new GitRunner(Path.Combine(shell._settingsFolder.Path, "git"), shell._git.Environment));
+            services.AddSingleton<Func<IAvatars>>(
+                () => new Avatars(Path.Combine(shell._settingsFolder.Path, "avatars"), shell.Web, TimeProvider.System));
+        }
+    }
+
+    /// <summary>What the setup containers of the app have registered.</summary>
+    internal IReadOnlyList<ServiceDescriptor> Registered { get; private set; } = [];
 
     /// <summary>The app ends and starts again, but opens no window yet.</summary>
     /// <param name="crash">The first one gets no chance to save anything.</param>
@@ -113,7 +144,7 @@ public sealed class TestShell : IDisposable, IShellLauncher, IShellMenu, IFileCl
         return Task.FromResult(TerminalError);
     }
 
-    public AppServices Services { get; private set; }
+    public RunningApp Services { get; private set; }
 
     public GatedReader Reader { get; private set; } = null!;
 

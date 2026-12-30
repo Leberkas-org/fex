@@ -1,17 +1,19 @@
 using Avalonia;
 using Avalonia.Input.Platform;
-using Fex.App.Startup;
+using Fex.App.Programs;
 using Fex.App.Tabs;
 using Fex.App.Windows;
 using Fex.Core.ContextMenu;
 using Fex.Core.Files;
 using Fex.Core.Git;
 using Fex.Core.Navigation;
+using Fex.Core.Settings;
 
 namespace Fex.App.Files;
 
 /// <summary>What one window can do with the files of its active tab.</summary>
-public sealed class FileCommands(AppServices services, ExplorerWindow window, FileListView list)
+public sealed class FileCommands(
+    FilesFeature filesFeature, ProgramsFeature programsFeature, SettingsStore settings, TabOpener opener, ExplorerWindow window, FileListView list)
 {
     private int _menuRequests;
     private bool _isStartingScript;
@@ -41,38 +43,38 @@ public sealed class FileCommands(AppServices services, ExplorerWindow window, Fi
         if (folders.Count > 0)
             tab.Navigate(LocationParser.FromPath(folders[0].Path));
         foreach (var folder in folders.Skip(1))
-            window.Tabs.Add(services.OpenTab(LocationParser.FromPath(folder.Path)), activate: false);
+            window.Tabs.Add(opener.Open(LocationParser.FromPath(folder.Path)), activate: false);
     }
 
     private async Task OpenFile(TabViewModel tab, FolderItem file)
     {
-        if (await services.Shell.Launcher.Open(file.Path) is { } error)
+        if (await programsFeature.Launcher.Open(file.Path) is { } error)
             tab.ShowError($"'{file.Name}' could not be opened. {error}");
     }
 
     /// <summary>Opens the shown folder, whatever is selected in it.</summary>
     public async Task OpenInEditor()
     {
-        if (Tab is not { } tab || Folder is not { } folder || services.Programs.Editor is not { } program)
+        if (Tab is not { } tab || Folder is not { } folder || programsFeature.Search.Editor is not { } program)
             return;
-        if (await services.Shell.Editor.Open(program, folder.Path) is { } error)
+        if (await programsFeature.Editor.Open(program, folder.Path) is { } error)
             tab.ShowError($"'{folder.DisplayName}' could not be opened in VS Code. {error}");
     }
 
     /// <summary>Opens the shown folder, whatever is selected in it.</summary>
     public async Task OpenPowerShell()
     {
-        if (Tab is not { } tab || Folder is not { } folder || services.Programs.Console is not { } programs)
+        if (Tab is not { } tab || Folder is not { } folder || programsFeature.Search.Console is not { } programs)
             return;
-        if (await services.Shell.Terminal.OpenPowerShell(programs, folder.Path) is { } error)
+        if (await programsFeature.Terminal.OpenPowerShell(programs, folder.Path) is { } error)
             tab.ShowError($"'{folder.DisplayName}' could not be opened in PowerShell. {error}");
     }
 
     public async Task StartClaudeCode()
     {
-        if (Tab is not { } tab || Folder is not { } folder || services.Programs.Console is not { ClaudeCode: not null } programs)
+        if (Tab is not { } tab || Folder is not { } folder || programsFeature.Search.Console is not { ClaudeCode: not null } programs)
             return;
-        if (await services.Shell.Terminal.StartClaudeCode(programs, folder.Path) is { } error)
+        if (await programsFeature.Terminal.StartClaudeCode(programs, folder.Path) is { } error)
             tab.ShowError($"Claude Code could not be started in '{folder.DisplayName}'. {error}");
     }
 
@@ -80,18 +82,18 @@ public sealed class FileCommands(AppServices services, ExplorerWindow window, Fi
     public async Task RunScript(string path)
     {
         // Both clicks of a double-click count as clicks on the button.
-        if (Tab is not { } tab || services.Programs.Console is not { } programs || _isStartingScript)
+        if (Tab is not { } tab || programsFeature.Search.Console is not { } programs || _isStartingScript)
             return;
         _isStartingScript = true;
         try
         {
             var name = Path.GetFileName(path);
-            if (await services.Shell.Terminal.IsDownloaded(path)
+            if (await programsFeature.Terminal.IsDownloaded(path)
                 && await window.AskForChoice(
                     $"Run {name}?", ["Windows has marked this script as downloaded from the internet. Only run it if you trust where it comes from.", path],
                     ["Don't run", "Run it"]) != 1)
                 return;
-            if (await services.Shell.Terminal.Run(programs, path) is { } error)
+            if (await programsFeature.Terminal.Run(programs, path) is { } error)
                 tab.ShowError($"'{name}' could not be run. {error}");
             await Task.Delay(500);
         }
@@ -192,7 +194,7 @@ public sealed class FileCommands(AppServices services, ExplorerWindow window, Fi
             return;
         try
         {
-            services.Shell.Clipboard.Set([.. Selected.Select(i => i.Path)], cut);
+            filesFeature.Clipboard.Set([.. Selected.Select(i => i.Path)], cut);
         }
         catch (Exception e) when (e is System.Runtime.InteropServices.COMException or IOException)
         {
@@ -206,7 +208,7 @@ public sealed class FileCommands(AppServices services, ExplorerWindow window, Fi
     {
         if (Tab is not { } tab)
             return;
-        if (services.Shell.Clipboard.Get() is not { Paths.Count: > 0 } files)
+        if (filesFeature.Clipboard.Get() is not { Paths.Count: > 0 } files)
         {
             // The address of a repository is the only text that means something here.
             if (window.Clipboard is { } clipboard && GitAddress.TryParse(await clipboard.TryGetTextAsync(), out var address))
@@ -221,7 +223,7 @@ public sealed class FileCommands(AppServices services, ExplorerWindow window, Fi
         // Like Explorer, cut files can be pasted only once.
         if (files.IsCut && !result.Aborted)
         {
-            services.Shell.Clipboard.Clear();
+            filesFeature.Clipboard.Clear();
             window.ShowCutItems();
         }
     }
@@ -252,7 +254,7 @@ public sealed class FileCommands(AppServices services, ExplorerWindow window, Fi
         if (Tab is not { } tab)
             return;
         var names = ShowResultsOf(tab, out var select);
-        var result = await services.Operations.Undo();
+        var result = await filesFeature.Operations.Undo();
         Finish(tab, result, names, select);
     }
 
@@ -269,7 +271,7 @@ public sealed class FileCommands(AppServices services, ExplorerWindow window, Fi
             return;
         try
         {
-            await services.Shell.Launcher.ShowProperties(paths, window.Handle);
+            await programsFeature.Launcher.ShowProperties(paths, window.Handle);
         }
         catch (Exception e) when (e is System.Runtime.InteropServices.COMException or IOException or TimeoutException)
         {
@@ -286,7 +288,7 @@ public sealed class FileCommands(AppServices services, ExplorerWindow window, Fi
         (int, int)? position = at is { } point ? (point.X, point.Y) : null;
         var folders = FoldersToPin(background);
         var pin = folders.Count == 0 ? PinEntry.None
-            : folders.All(services.Settings.Pins.Contains) ? PinEntry.Unpin
+            : folders.All(settings.Pins.Contains) ? PinEntry.Unpin
             : PinEntry.Pin;
         IReadOnlySet<string> before = new HashSet<string>();
         var (number, location) = (++_menuRequests, tab.Location);
@@ -297,12 +299,12 @@ public sealed class FileCommands(AppServices services, ExplorerWindow window, Fi
         {
             if (!background && selected.Count > 0)
             {
-                command = await services.Shell.Menu.ShowForItems(selected, request);
+                command = await filesFeature.Menu.ShowForItems(selected, request);
             }
             else if (Folder is { } folder)
             {
                 before = tab.Items.Select(i => i.Name).ToHashSet(StringComparer.Ordinal);
-                command = await services.Shell.Menu.ShowForBackground(folder, request);
+                command = await filesFeature.Menu.ShowForBackground(folder, request);
             }
             else
             {
@@ -339,10 +341,10 @@ public sealed class FileCommands(AppServices services, ExplorerWindow window, Fi
                 RenameNextNew(tab, before);
                 break;
             case ShellMenuCommand.Pin when pin == PinEntry.Unpin:
-                services.Settings.Unpin(folders);
+                settings.Unpin(folders);
                 break;
             case ShellMenuCommand.Pin:
-                services.Settings.Pin(folders);
+                settings.Pin(folders);
                 break;
         }
     }
@@ -379,7 +381,7 @@ public sealed class FileCommands(AppServices services, ExplorerWindow window, Fi
     private async Task<FileOperationResult> Run(TabViewModel tab, FileOperationRequest request)
     {
         var names = ShowResultsOf(tab, out var select);
-        var result = await services.Operations.Run(request);
+        var result = await filesFeature.Operations.Run(request);
         Finish(tab, result, names, select);
         return result;
     }

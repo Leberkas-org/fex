@@ -10,10 +10,10 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Fex.App.Appearance;
 using Fex.App.Files;
-using Fex.App.Startup;
 using Fex.App.Tabs;
 using Fex.Core.Files;
 using Fex.Core.Navigation;
+using Fex.Core.Settings;
 
 namespace Fex.App.Navigation;
 
@@ -59,7 +59,10 @@ public sealed class NavigationNode(string title, Location location, int depth, N
 /// <summary>Quick access and the folder tree under This PC.</summary>
 public sealed class NavigationPane : ListBox
 {
-    private readonly AppServices _services;
+    private readonly NavigationFeature _navigation;
+    private readonly FilesFeature _files;
+    private readonly SettingsStore _settings;
+    private readonly Action<Action> _post;
     private readonly ObservableCollection<NavigationNode> _nodes = [];
     private readonly NavigationNode _quickAccess = new("Quick access", Location.QuickAccess, 0, null);
     private readonly NavigationNode _thisPc = new("This PC", Location.ThisPc, 0, null);
@@ -74,9 +77,12 @@ public sealed class NavigationPane : ListBox
     private TabViewModel? _tab;
     private string _drives = "";
 
-    public NavigationPane(AppServices services)
+    public NavigationPane(NavigationFeature navigation, FilesFeature files, SettingsStore settings, Action<Action> post)
     {
-        _services = services;
+        _navigation = navigation;
+        _files = files;
+        _settings = settings;
+        _post = post;
         Classes.Add("navigation");
         SelectionMode = SelectionMode.Single;
         AutomationProperties.SetName(this, "Navigation pane");
@@ -131,7 +137,7 @@ public sealed class NavigationPane : ListBox
         // The heading stands for the end of the list, also when the pins are collapsed.
         var row = rows[hit]!.Value;
         var before = hit > 0 && point.Y < row.Center.Y;
-        var index = hit == 0 ? _services.Settings.Pins.Count : before ? hit - 1 : hit;
+        var index = hit == 0 ? _settings.Pins.Count : before ? hit - 1 : hit;
         var target = hit == 0 ? rows[^1] : row;
         if (target is { } shown)
         {
@@ -154,7 +160,7 @@ public sealed class NavigationPane : ListBox
         AdornerLayer.SetAdornedElement(_dropLine, this);
         AdornerLayer.SetIsClipEnabled(_dropLine, true);
         AdornerLayer.GetAdornerLayer(this)?.Children.Add(_dropLine);
-        _services.Settings.PinsChanged += OnPinsChanged;
+        _settings.PinsChanged += OnPinsChanged;
         _ = Expand(_quickAccess);
         _ = Expand(_thisPc);
         _drives = DriveList();
@@ -165,7 +171,7 @@ public sealed class NavigationPane : ListBox
     {
         base.OnDetachedFromVisualTree(e);
         (_dropLine.Parent as AdornerLayer)?.Children.Remove(_dropLine);
-        _services.Settings.PinsChanged -= OnPinsChanged;
+        _settings.PinsChanged -= OnPinsChanged;
         _driveTimer.Stop();
     }
 
@@ -190,7 +196,7 @@ public sealed class NavigationPane : ListBox
         Panel row = node.IsPinnedByUser ? new DockPanel() : new StackPanel { Orientation = Orientation.Horizontal };
         row.Margin = new Thickness(node.Depth * 14, 0, 0, 0);
         row.Children.Add(arrow);
-        row.Children.Add(new ItemIcon(_services.Images, node.Icon) { Margin = new Thickness(2, 0, 8, 0) });
+        row.Children.Add(new ItemIcon(_files.Images, node.Icon) { Margin = new Thickness(2, 0, 8, 0) });
         var title = new TextBlock { Text = node.Title, VerticalAlignment = VerticalAlignment.Center, FontSize = 12 };
         if (node.IsPinnedByUser)
         {
@@ -303,7 +309,7 @@ public sealed class NavigationPane : ListBox
         IReadOnlyList<FolderItem> folders = [];
         try
         {
-            folders = await _services.ReadSubfolders(node.Location);
+            folders = await _navigation.Subfolders.Read(node.Location);
         }
         catch (FolderUnavailableException)
         {
@@ -317,15 +323,15 @@ public sealed class NavigationPane : ListBox
 
         // Quick access keeps the order in which the folders were pinned.
         if (node == _quickAccess)
-            folders = [.. _services.Settings.Pins.Select(p => _services.Defaults.ItemFor(p))];
+            folders = [.. _settings.Pins.Select(p => _navigation.Defaults.ItemFor(p))];
 
         foreach (var folder in folders)
         {
-            var title = Files.ItemText.Name(folder, true, _services.Shell.TypeNames.GetTypeName);
+            var title = Files.ItemText.Name(folder, true, _files.TypeNames.GetTypeName);
             var location = LocationParser.FromPath(folder.Path);
             _nodes.Insert(++index, new NavigationNode(title, location, node.Depth + 1, node)
             {
-                IsPinnedByUser = node == _quickAccess && location is FolderLocation pin && !_services.Defaults.Contains(pin),
+                IsPinnedByUser = node == _quickAccess && location is FolderLocation pin && !_navigation.Defaults.Contains(pin),
                 Icon = folder,
                 CanExpand = node != _quickAccess,
             });
@@ -345,7 +351,7 @@ public sealed class NavigationPane : ListBox
         MarkCurrent();
     }
 
-    private void OnPinsChanged() => _services.Post(() => _ = Reload(_quickAccess));
+    private void OnPinsChanged() => _post(() => _ = Reload(_quickAccess));
 
     private void RefreshDrives()
     {

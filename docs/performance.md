@@ -28,6 +28,17 @@ Measured with the check `session-speed`, 12 starts each, in ms. The target for t
 | 1 window with 1 tab | 343 (319-420) | 344 (326-420) |
 | 3 windows with 20 tabs each | 388 (353-444) | 424 (389-481) |
 
+## Start with Servus
+
+Measured with the check `speed` on 2026-12-30, before and after the app was started with Servus and setup containers. Both builds
+took turns, two runs of 15 starts each. Medians in ms, with the range in brackets.
+
+| Measure | Before | Now |
+|---|---|---|
+| Start until the window shows the folder and answers | 382 (330-436), 354 (324-411) | 360 (333-384), 359 (328-419) |
+| From closing the last window to the end of the program, 5 times | 91 (83-103) | 84 (81-96) |
+| Size of `fex.exe` | 48.9 MB | 51.1 MB |
+
 ## Right-click menu
 
 Measured with the check `menu-speed`, from the menu key until the menu is visible, in ms. The check looks about every 15 ms.

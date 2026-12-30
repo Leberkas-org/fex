@@ -23,9 +23,13 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Akka" />
+    <PackageReference Include="Akka.Hosting" />
+    <PackageReference Include="Akka.Streams" />
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="Servus" />
+    <PackageReference Include="Servus.Akka" />
     <PackageReference Include="Velopack" />
     <ProjectReference Include="..\Fex.Core\Fex.Core.csproj" />
     <ProjectReference Include="..\Fex.Previews.BuiltIn\Fex.Previews.BuiltIn.csproj" />
@@ -36,5 +40,10 @@
          one a single collection stops the window for 50 ms while a long preview is built. See docs/performance.md. -->
     <IlcArg Include="--runtimeopt:GCgen0size=400000" />
   </ItemGroup>
-
+  <!-- Servus refers to ASP.NET Core, which brings the part that runs inside of the web server of Windows. -->
+  <Target Name="LeaveOutWebServer" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)' == 'aspnetcorev2_inprocess'" />
+    </ItemGroup>
+  </Target>
 </Project>

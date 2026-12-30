@@ -5,7 +5,6 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Fex.App.Appearance;
-using Fex.App.Startup;
 using Fex.Core.Git;
 using Fex.Core.Settings;
 
@@ -27,11 +26,11 @@ public sealed class RepositoryPane : Border
     private readonly SelectableTextBlock _problem;
     private RepositoryDraft? _draft;
 
-    public RepositoryPane(RepositoryModel model, RepositoryCommands commands, AppServices services)
+    public RepositoryPane(RepositoryModel model, RepositoryCommands commands, SettingsStore settings, Portraits portraits)
     {
         _model = model;
         _commands = commands;
-        _settings = services.Settings;
+        _settings = settings;
         BorderThickness = new Thickness(1, 0, 0, 0);
         this.Themed(BackgroundProperty, "Content").Themed(BorderBrushProperty, "Line");
         AutomationProperties.SetName(this, "Repository");
@@ -68,7 +67,7 @@ public sealed class RepositoryPane : Border
         _problem = new SelectableTextBlock { Margin = new Thickness(14, 10), TextWrapping = TextWrapping.Wrap }
             .Themed(SelectableTextBlock.ForegroundProperty, "Error");
 
-        History = new HistoryList(services.Portraits);
+        History = new HistoryList(portraits);
         History.MoreWanted += model.LoadMore;
         History.SelectionChanged += OnCommitSelected;
         History.Scroll.ScrollChanged += (_, _) =>
@@ -77,7 +76,7 @@ public sealed class RepositoryPane : Border
             if (_draft is not null && History.Scroll.IsEffectivelyVisible)
                 _draft.HistoryOffset = History.Scroll.Offset.Y;
         };
-        Details = new CommitDetailsView(services.Portraits);
+        Details = new CommitDetailsView(portraits);
         _noCommits = new TextBlock { Margin = new Thickness(16), HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap }
             .Themed(TextBlock.ForegroundProperty, "SecondaryText");
         DockPanel.SetDock(Details, Dock.Bottom);
