@@ -10,6 +10,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Fex.App.Settings;
 using Fex.App.Windows;
+using Fex.App.Updates;
 using Fex.Core.Files;
 using Fex.Core.Settings;
 using static Fex.App.Tests.TestShell;
@@ -364,6 +365,8 @@ public sealed class SettingsTests : IDisposable
         window.Press(Key.F12);
         var page = PageOf(window);
         await WaitFor(() => true);
+        Assert.Equal(AppVersion.Text, page.Version.Text);
+        Assert.True(new Rect(window.ClientSize).Contains(new Rect(page.Version.TranslatePoint(default, window)!.Value, page.Version.Bounds.Size)));
 
         Control[] expected = [page.ExplorerKey, page.JumpList, page.Extensions, page.HiddenItems, page.PreviewPane,
             page.Powerline, .. page.PowerlineOptions, page.Pictures, page.RemoveHookButtons.Single()];

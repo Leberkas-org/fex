@@ -57,6 +57,17 @@ The page SHALL offer file name extensions, hidden items, the preview pane and pr
 - **WHEN** the page shows the option for profile pictures
 - **THEN** it says that a hash of each shown author's email address is sent to gravatar.com
 
+### Requirement: Show the version
+The page SHALL show which version of the app is running, visible without scrolling.
+
+#### Scenario: Released version
+- **WHEN** the user opens the page in a copy that was built for release 0.1.0
+- **THEN** it says "Version 0.1.0"
+
+#### Scenario: Built from source
+- **WHEN** the app was built without a version
+- **THEN** the page says that it is a development build
+
 ### Requirement: Withdraw permission for hooks
 The page SHALL list the repositories whose hooks always run and let the user remove each of them.
 

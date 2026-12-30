@@ -1,9 +1,11 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Fex.App.Appearance;
+using Fex.App.Updates;
 using Fex.Core.Settings;
 using Fex.Core.StatusBar;
 
@@ -88,9 +90,16 @@ internal sealed class SettingsPage : Border
                 Card(new StackPanel { Spacing = 8, Children = { Text("Repositories whose hooks always run"), _hooks } }),
             },
         };
-        var header = new StackPanel
+
+        // Can be copied with the mouse, but the Tab key goes straight to the options.
+        Version = new SelectableTextBlock { Text = AppVersion.Text, FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) }
+            .Themed(SelectableTextBlock.ForegroundProperty, "SecondaryText");
+        KeyboardNavigation.SetIsTabStop(Version, false);
+        DockPanel.SetDock(Version, Dock.Right);
+        var header = new DockPanel
         {
-            Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(12, 10), Children = { Back, title },
+            Margin = new Thickness(12, 10),
+            Children = { Version, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { Back, title } } },
         };
         DockPanel.SetDock(header, Dock.Top);
         Child = new DockPanel
@@ -104,6 +113,8 @@ internal sealed class SettingsPage : Border
     }
 
     internal Button Back { get; }
+
+    internal SelectableTextBlock Version { get; }
 
     internal ToggleSwitch ExplorerKey { get; }
 
