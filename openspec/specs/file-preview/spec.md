@@ -14,7 +14,7 @@ The system SHALL offer a preview pane that can be shown, hidden and resized, and
 - **THEN** the pane shows a preview of that file
 
 #### Scenario: No single file selected
-- **WHEN** nothing, several items or a folder is selected outside a repository
+- **WHEN** nothing, several items or a folder is selected outside a repository, and the folder has no solution
 - **THEN** the pane shows a neutral message instead of a preview
 
 #### Scenario: No single file selected in a repository
@@ -24,6 +24,10 @@ The system SHALL offer a preview pane that can be shown, hidden and resized, and
 #### Scenario: Hidden pane
 - **WHEN** the preview pane is hidden
 - **THEN** no previews are generated
+
+#### Scenario: No single file selected in a solution
+- **WHEN** nothing, several items or a folder is selected outside a git repository, and the folder belongs to a .NET solution
+- **THEN** the pane shows the solution instead of a preview
 
 ### Requirement: Only the latest selection is previewed
 The system SHALL cancel outdated previews and SHALL never show a preview for a file that is no longer selected.

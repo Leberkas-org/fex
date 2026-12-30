@@ -7,7 +7,7 @@ Defines the commit graph shown in the preview pane, so the history of a reposito
 ## Requirements
 
 ### Requirement: Repository in the preview pane
-Inside a repository, the preview pane SHALL show the views History and Changes while no file is selected or several items are selected. A single selected file SHALL show its preview as usual.
+Inside a repository, the preview pane SHALL show the views History and Changes while no file is selected or several items are selected, and beside them the view Solution if the folder has one. A single selected file SHALL show its preview as usual.
 
 #### Scenario: Open a repository
 - **WHEN** the preview pane is visible and the user opens a repository without selecting a file
@@ -24,6 +24,18 @@ Inside a repository, the preview pane SHALL show the views History and Changes w
 #### Scenario: Hidden pane
 - **WHEN** the preview pane is hidden
 - **THEN** neither the history nor the list of changes is read
+
+#### Scenario: Solution was used last
+- **WHEN** the user has last used the view Solution and opens a repository with a solution
+- **THEN** the pane shows the solution
+
+#### Scenario: Repository without a solution
+- **WHEN** the user has last used the view Solution and opens a repository without one
+- **THEN** the pane shows History or Changes, whichever was used last, and a later repository with a solution shows Solution again
+
+#### Scenario: Git refuses a repository with a solution
+- **WHEN** git refuses to open a repository that has a solution
+- **THEN** the views History and Changes show git's message and the view Solution stays usable
 
 ### Requirement: Commit graph
 The history SHALL show the commits of all local and remote branches as a graph, with each commit's subject and date, and lines connecting it to its parents.
