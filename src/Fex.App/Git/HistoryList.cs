@@ -15,7 +15,10 @@ namespace Fex.App.Git;
 public sealed class HistoryList : Control
 {
     public const double RowHeight = 32;
-    private const double LaneWidth = 26, FirstLane = 18, Radius = 11, Right = 10;
+    private const double LaneWidth = 26, FirstLane = 18, Radius = 11;
+
+    /// <summary>The scroll bar has room here when it becomes wide under the mouse.</summary>
+    private const double Right = 18;
     private const int MinLanes = 2, MaxLanes = 8;
 
     private readonly Portraits _portraits;

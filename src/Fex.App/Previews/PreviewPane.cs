@@ -261,7 +261,7 @@ public sealed class PreviewPane : Border, IDisposable
             Text = text.Content,
             FontFamily = CodeView.Font,
             FontSize = 12,
-            Padding = new Thickness(12, 8),
+            Padding = new Thickness(12, 8, 18, 8),
             TextWrapping = TextWrapping.Wrap,
         }.Themed(TextBlock.ForegroundProperty, "Text");
         Set(

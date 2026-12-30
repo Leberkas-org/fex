@@ -202,7 +202,7 @@ public sealed class NavigationPane : ListBox
         {
             // At the right edge. The name takes what is left.
             var pin = Ui.Glyph("\uE840", 11);
-            pin.Margin = new Thickness(6, 0, 8, 0);
+            pin.Margin = new Thickness(6, 0, 12, 0);
             pin.Opacity = 0.7;
             pin.IsHitTestVisible = false;
             DockPanel.SetDock(pin, Dock.Right);

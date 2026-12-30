@@ -67,8 +67,9 @@
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Padding" Value="0" />
     </Style>
+    <!-- On the right, the scroll bar becomes 16 wide under the mouse and lies above the content. -->
     <Style Selector="ListBox.rows ListBoxItem">
-      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="Padding" Value="10,0,18,0" />
       <Setter Property="MinHeight" Value="30" />
     </Style>
     <Style Selector="ListBox.rows ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">

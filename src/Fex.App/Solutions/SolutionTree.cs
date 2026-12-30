@@ -263,7 +263,9 @@ public sealed class SolutionTree : ListBox
             };
             var hasRoom = _tree.Bounds.Width >= WidthForTypes;
             var version = text.Version.Length > 0 ? Part(text.Version, 0) : null;
-            var row = new RowPanel(title, version) { Margin = new Thickness(_row.Depth * 14, 0, 6, 0), ClipToBounds = true, Children = { arrow, icon, title } };
+
+            // With the padding of the list, the scroll bar has room when it becomes wide under the mouse.
+            var row = new RowPanel(title, version) { Margin = new Thickness(_row.Depth * 14, 0, 12, 0), ClipToBounds = true, Children = { arrow, icon, title } };
             if (version is not null)
                 row.Children.Add(version);
             if (hasRoom && text.IsConditional)

@@ -78,7 +78,7 @@ public sealed class CommitDetailsView : Border
         copy.Click += (_, _) => _ = TopLevel.GetTopLevel(this)?.Clipboard?.SetTextAsync(commit.Id);
         var content = new StackPanel
         {
-            Margin = new Thickness(14, 12),
+            Margin = new Thickness(14, 12, 18, 12),
             Spacing = 3,
             Children =
             {

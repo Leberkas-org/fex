@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Fex.App.Git;
 using Fex.App.Solutions;
 using Fex.App.Tests.Git;
@@ -387,6 +388,37 @@ public sealed class SolutionPaneTests : RepositoryTestBase
         Assert.Equal("Two", window.Solutions.State!.Solution!.Name);
         Assert.Equal("The solution has no projects.", PaneOf(window).Message);
         Assert.DoesNotContain("One", shown.SkipWhile(s => s != null).Skip(1));
+    }
+
+    [AvaloniaFact]
+    public async Task Wide_scroll_bar_covers_no_text()
+    {
+        Git.Init();
+        WriteSolution(Git.Repo);
+        for (var i = 0; i < 40; i++)
+            WriteAt(Git.Repo, $"new/{i}.txt", "x");
+        Settings.Update(s => s with { WindowHeight = 420, PrefersSolution = true });
+        var window = await OpenSolution(Path.Combine(Git.Repo, "src/Core".Replace('/', '\\')));
+        await WaitFor(() => PaneOf(window).DetailsText is not null, "the details");
+        Check(PaneOf(window), "net10.0", "Used by");
+
+        await WaitFor(() => window.Pane.ChangesButton.IsEffectivelyVisible, "the button for the changes");
+        Click(window.Pane.ChangesButton);
+        await WaitFor(() => window.RepositoryPane.Changes.List.ItemCount > 30, "the changes");
+        Check(window.RepositoryPane.Changes.List, "New");
+
+        void Check(Control view, params string[] expected)
+        {
+            Dispatcher.UIThread.RunJobs();
+            var texts = view.GetVisualDescendants().OfType<TextBlock>()
+                .Where(t => t.IsEffectivelyVisible && t.Text?.Length > 0 && t.FindAncestorOfType<ScrollViewer>() is not null && t.FindAncestorOfType<TextBox>() is null).ToList();
+            Assert.All(expected, e => Assert.Contains(texts, t => t.Text!.Contains(e)));
+            Assert.All(texts, t =>
+            {
+                var scroll = t.FindAncestorOfType<ScrollViewer>()!;
+                Assert.InRange(t.TranslatePoint(new(t.Bounds.Width, 0), scroll)!.Value.X, 0, scroll.Bounds.Width - 16);
+            });
+        }
     }
 
     // Beside a repository

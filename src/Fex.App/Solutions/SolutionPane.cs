@@ -67,7 +67,7 @@ public sealed class SolutionPane : DockPanel
         _box = new Border
         {
             BorderThickness = new Thickness(0, 1, 0, 0), MaxHeight = 180, IsVisible = false,
-            Child = new ScrollViewer { Content = _details, Padding = new Thickness(14, 10), HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled },
+            Child = new ScrollViewer { Content = _details, Padding = new Thickness(14, 10, 18, 10), HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled },
         }.Themed(Border.BorderBrushProperty, "Line");
         SetDock(head, Dock.Top);
         SetDock(_box, Dock.Bottom);
