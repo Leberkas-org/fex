@@ -47,12 +47,11 @@ public sealed class AppHostTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void Installed_copy_uses_the_real_services()
+    public void App_uses_the_real_services()
     {
         // Only creates them. Nothing here is started or changed.
-        var host = Start(isInstalled: true);
+        var host = Start();
         var services = host.WaitForStart();
-        Assert.IsType<Fex.Windows.Settings.ExplorerKey>(services.GetRequiredService<IExplorerKey>());
         Assert.IsType<Fex.Windows.Files.FileOperationRunner>(services.GetRequiredService<IFileOperationRunner>());
         host.Stop();
     }
@@ -187,10 +186,8 @@ public sealed class AppHostTests : IDisposable
         }
     }
 
-    private AppHost Start(params IEnumerable<ISetupContainer> more) => Start(false, more);
-
-    private AppHost Start(bool isInstalled, params IEnumerable<ISetupContainer> more) =>
-        AppHost.Start(new DataFolder(_temp.Path), isInstalled, updater: null, jumpList: null, a => Dispatcher.UIThread.Post(a), more);
+    private AppHost Start(params IEnumerable<ISetupContainer> more) =>
+        AppHost.Start(new DataFolder(_temp.Path), updater: null, jumpList: null, a => Dispatcher.UIThread.Post(a), more);
 
     private sealed class Extra(Action<IServiceCollection> add) : IServiceSetupContainer
     {

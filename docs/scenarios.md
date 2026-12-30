@@ -414,24 +414,6 @@ Every scenario of `add-explorer-conveniences`, 2026-12-29. 26 scenarios: 24 pass
 | Open and close the settings with F12 | Test: `Opens_and_closes_in_every_way` |  |
 | Press F12 in a text field | Test: `Files_are_as_before_after_closing` |  |
 
-## windows-e-shortcut
-
-The real shortcut was not tried yet. The tests use a registry key of their own.
-
-| Scenario | Passed | Open |
-|---|---|---|
-| App is not running | - | Press Windows+E |
-| App is running | - | Press Windows+E |
-| Never turned on | Test: `Opening_the_page_decides_nothing`, `Windows_e_of_another_program_is_named` |  |
-| After an update | - | Update an installed copy |
-| Turn off | Test: `Taking_and_returning_leaves_nothing_behind` | Press Windows+E |
-| Changed elsewhere | Test: `Change_made_elsewhere_is_shown_on_return` |  |
-| Another program has the shortcut | Test: `Windows_e_of_another_program_is_named`, `State` |  |
-| Change fails | Test: `Failed_change_shows_the_reason_and_the_real_state`, `Refused_change_gives_the_reason` |  |
-| Uninstall with the option on | Test: `Taking_and_returning_leaves_nothing_behind` | Uninstall an installed copy |
-| Uninstall while another program has it | Test: `Another_program_is_only_replaced_when_turned_on` |  |
-| Built from source or test profile | Test: `Windows_e_needs_an_installed_copy`, `Only_installed_copies_with_the_normal_profile_are_updated` |  |
-
 ## terminal
 
 The tests start the real programs without a window, with a stand-in for Claude Code.

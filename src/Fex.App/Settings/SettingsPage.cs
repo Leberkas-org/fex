@@ -15,22 +15,14 @@ namespace Fex.App.Settings;
 internal sealed class SettingsPage : Border
 {
     private readonly SettingsStore _settings;
-    private readonly IExplorerKey? _explorerKey;
-    private readonly Action<Action> _post;
-    private readonly TextBlock _explorerKeyNote = Note();
-    private readonly TextBlock _explorerKeyError = Note().Themed(TextBlock.ForegroundProperty, "Error");
     private readonly StackPanel _hooks = new() { Spacing = 4 };
     private IReadOnlyList<string>? _shownHooks;
-    private Task _explorerKeyWork = Task.CompletedTask;
-    private int _explorerKeyRequests;
     private bool _isUpdating;
 
     /// <param name="close">Closes this page.</param>
-    public SettingsPage(SettingsFeature feature, Action<Action> post, Action close)
+    public SettingsPage(SettingsFeature feature, Action close)
     {
         _settings = feature.Store;
-        _explorerKey = feature.ExplorerKey;
-        _post = post;
         this.Themed(BackgroundProperty, "Content");
         AutomationProperties.SetName(this, "Settings");
 
@@ -38,11 +30,6 @@ internal sealed class SettingsPage : Border
         var title = new TextBlock { Text = "Settings", FontSize = 20, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetHeadingLevel(title, 1);
 
-        ExplorerKey = Switch("Open fex with Windows+E", isOn => SetExplorerKey(isOn));
-        ExplorerKey.IsEnabled = _explorerKey is not null;
-        AutomationProperties.SetLiveSetting(_explorerKeyNote, AutomationLiveSetting.Polite);
-        AutomationProperties.SetLiveSetting(_explorerKeyError, AutomationLiveSetting.Assertive);
-        _explorerKeyError.IsVisible = false;
         JumpList = Switch("Quick access in the taskbar menu", isOn => _settings.Update(s => s with { ShowJumpList = isOn }));
         JumpList.IsEnabled = feature.HasJumpList;
         Extensions = Switch("File name extensions", isOn => _settings.Update(s => s with { ShowExtensions = isOn }));
@@ -70,7 +57,6 @@ internal sealed class SettingsPage : Border
             Children =
             {
                 Heading("Windows"),
-                Option(ExplorerKey, _explorerKeyNote, _explorerKeyError),
                 Described(JumpList, feature.HasJumpList
                     ? "Right-click fex in the taskbar to open a pinned folder. The names of the folders are visible there."
                     : "Not available in a copy of fex for testing."),
@@ -107,16 +93,12 @@ internal sealed class SettingsPage : Border
             Children = { header, new ScrollViewer { Content = options, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled } },
         };
 
-        ShowExplorerKey(new ExplorerKeyState(ExplorerKeyOwner.Windows));
         Update();
-        ReadExplorerKey();
     }
 
     internal Button Back { get; }
 
     internal SelectableTextBlock Version { get; }
-
-    internal ToggleSwitch ExplorerKey { get; }
 
     internal ToggleSwitch JumpList { get; }
 
@@ -151,10 +133,6 @@ internal sealed class SettingsPage : Border
     /// <summary>What only counts with Powerline.</summary>
     internal IReadOnlyList<Control> PowerlineOptions =>
         [BarStyle, BranchPlaces, RemoteButtons, ShowSelection, ShowSync, ShowChanges, ShowOperation, ShowProgress, ShowFreeSpace];
-
-    internal string? ExplorerKeyNote => _explorerKeyNote.Text;
-
-    internal string? ExplorerKeyError => _explorerKeyError.IsVisible ? _explorerKeyError.Text : null;
 
     internal IEnumerable<Button> RemoveHookButtons => _hooks.Children.OfType<DockPanel>().Select(r => r.Children.OfType<Button>().Single());
 
@@ -216,51 +194,6 @@ internal sealed class SettingsPage : Border
         // The pressed button is gone. The keyboard goes on with the next one.
         var left = RemoveHookButtons.ToList();
         (left.Count > 0 ? left[Math.Min(index, left.Count - 1)] : Back).Focus();
-    }
-
-    /// <summary>Looks who has the shortcut, because any program can change that.</summary>
-    public void ReadExplorerKey()
-    {
-        if (_explorerKey is { } key)
-            Run(() => (null, key.Read()), keepError: true);
-    }
-
-    private void SetExplorerKey(bool isOn)
-    {
-        if (_explorerKey is { } key)
-            Run(() => (key.Set(isOn), key.Read()), keepError: false);
-    }
-
-    /// <summary>One after the other in the background. Only the last result is shown.</summary>
-    private void Run(Func<(string? Error, ExplorerKeyState State)> work, bool keepError)
-    {
-        var number = ++_explorerKeyRequests;
-        _explorerKeyWork = _explorerKeyWork.ContinueWith(_ =>
-        {
-            var (error, state) = work();
-            _post(() =>
-            {
-                if (!keepError)
-                {
-                    _explorerKeyError.Text = $"Windows+E could not be changed. {error}";
-                    _explorerKeyError.IsVisible = error is not null;
-                }
-
-                if (number == _explorerKeyRequests)
-                    ShowExplorerKey(state);
-            });
-        }, TaskScheduler.Default);
-    }
-
-    private void ShowExplorerKey(ExplorerKeyState state)
-    {
-        _isUpdating = true;
-        ExplorerKey.IsChecked = state.Owner == ExplorerKeyOwner.App;
-        _isUpdating = false;
-        _explorerKeyNote.Text = _explorerKey is null ? "Needs a copy of fex that was installed with its setup program."
-            : state.Owner == ExplorerKeyOwner.Other ? $"Windows+E now opens {state.Program}. Turning this on replaces it."
-            : "Also works while fex is closed. Turn it off to open Windows Explorer again.";
-        AutomationProperties.SetHelpText(ExplorerKey, _explorerKeyNote.Text);
     }
 
     private ToggleSwitch Switch(string name, Action<bool> changed)

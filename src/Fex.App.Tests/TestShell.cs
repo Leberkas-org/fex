@@ -26,7 +26,7 @@ namespace Fex.App.Tests;
 /// reach the user: no menus, no started programs, and a clipboard of its own.
 /// </summary>
 public sealed class TestShell : IDisposable, IShellLauncher, IShellMenu, IFileClipboard, IFileDragSource, IFileOperationRunner,
-    IExternalEditor, IExplorerKey, ITerminal
+    IExternalEditor, ITerminal
 {
     private readonly TempFolder _settingsFolder = new();
     private readonly TestAreaGuard _runner;
@@ -42,7 +42,7 @@ public sealed class TestShell : IDisposable, IShellLauncher, IShellMenu, IFileCl
     }
 
     private RunningApp Start() => new(AppHost.Start(
-        new DataFolder(_settingsFolder.Path), isInstalled: false, updater: null, JumpList, action => Dispatcher.UIThread.Post(action), new StandIns(this)));
+        new DataFolder(_settingsFolder.Path), updater: null, JumpList, action => Dispatcher.UIThread.Post(action), new StandIns(this)));
 
     /// <summary>Takes the place of everything that would leave traces outside of the test.</summary>
     private sealed class StandIns(TestShell shell) : IServiceSetupContainer
@@ -57,8 +57,6 @@ public sealed class TestShell : IDisposable, IShellLauncher, IShellMenu, IFileCl
             services.AddSingleton<IFileOperationRunner>(shell);
             services.AddSingleton<IExternalEditor>(shell);
             services.AddSingleton<ITerminal>(shell);
-            if (shell.IsInstalled)
-                services.AddSingleton<IExplorerKey>(shell);
             if (shell.Updater is not null)
                 services.AddSingleton(shell.Updater);
             services.AddSingleton<TimeProvider>(shell.Clock);
@@ -105,26 +103,8 @@ public sealed class TestShell : IDisposable, IShellLauncher, IShellMenu, IFileCl
     /// <summary>What every drive has.</summary>
     public volatile DriveSpace? Space = new(442L << 30, 1863L << 30);
 
-    /// <summary>Counts after a restart.</summary>
-    public bool IsInstalled { get; set; } = true;
-
     /// <summary>The menu of the taskbar icon. Null for a copy that must not change it. Counts after a restart.</summary>
     public TestJumpList? JumpList { get; set; } = new();
-
-    /// <summary>What Windows+E opens.</summary>
-    public ExplorerKeyState KeyState { get; set; } = new(ExplorerKeyOwner.Windows);
-
-    /// <summary>Why it cannot be changed.</summary>
-    public string? KeyError { get; set; }
-
-    ExplorerKeyState IExplorerKey.Read() => KeyState;
-
-    string? IExplorerKey.Set(bool isOn)
-    {
-        if (KeyError is null)
-            KeyState = new(isOn ? ExplorerKeyOwner.App : ExplorerKeyOwner.Windows);
-        return KeyError;
-    }
 
     /// <summary>What is installed.</summary>
     public volatile ConsolePrograms Programs = new("powershell.exe");

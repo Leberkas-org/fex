@@ -280,79 +280,6 @@ public sealed class SettingsTests : IDisposable
         Assert.Contains(page.GetVisualDescendants().OfType<TextBlock>(), t => t.Text?.StartsWith("No repository", StringComparison.Ordinal) == true);
     }
 
-    // Windows+E
-
-    [AvaloniaFact]
-    public async Task Windows_e_is_taken_and_returned()
-    {
-        var (window, page) = await OpenPage();
-        Assert.True(page.ExplorerKey is { IsEnabled: true, IsChecked: false });
-
-        Toggle(window, page.ExplorerKey);
-        await WaitFor(() => _shell.KeyState.Owner == ExplorerKeyOwner.App, "taken");
-        await WaitFor(() => page.ExplorerKey.IsChecked == true);
-        Toggle(window, page.ExplorerKey);
-        await WaitFor(() => _shell.KeyState.Owner == ExplorerKeyOwner.Windows, "returned");
-        Assert.False(page.ExplorerKey.IsChecked);
-        Assert.Null(page.ExplorerKeyError);
-    }
-
-    [AvaloniaFact]
-    public async Task Windows_e_of_another_program_is_named()
-    {
-        _shell.KeyState = new(ExplorerKeyOwner.Other, "Files.exe");
-        var (window, page) = await OpenPage();
-        await WaitFor(() => page.ExplorerKeyNote!.Contains("Files.exe", StringComparison.Ordinal), "the name");
-        Assert.False(page.ExplorerKey.IsChecked);
-        Assert.Equal(ExplorerKeyOwner.Other, _shell.KeyState.Owner);
-
-        Toggle(window, page.ExplorerKey);
-        await WaitFor(() => _shell.KeyState.Owner == ExplorerKeyOwner.App, "taken");
-        await WaitFor(() => !page.ExplorerKeyNote!.Contains("Files.exe", StringComparison.Ordinal), "the note");
-    }
-
-    [AvaloniaFact]
-    public async Task Failed_change_shows_the_reason_and_the_real_state()
-    {
-        _shell.KeyError = "Access is denied.";
-        var (window, page) = await OpenPage();
-        Toggle(window, page.ExplorerKey);
-        await WaitFor(() => page.ExplorerKeyError is not null, "the error");
-        Assert.Contains("Access is denied.", page.ExplorerKeyError);
-        Assert.False(page.ExplorerKey.IsChecked);
-
-        _shell.KeyError = null;
-        Toggle(window, page.ExplorerKey);
-        await WaitFor(() => page.ExplorerKeyError is null && page.ExplorerKey.IsChecked == true, "success");
-    }
-
-    [AvaloniaFact]
-    public async Task Change_made_elsewhere_is_shown_on_return()
-    {
-        _shell.KeyState = new(ExplorerKeyOwner.App);
-        var (window, page) = await OpenPage();
-        await WaitFor(() => page.ExplorerKey.IsChecked == true, "the state");
-
-        var other = new Window();
-        other.Show();
-        other.Activate();
-        Dispatcher.UIThread.RunJobs();
-        _shell.KeyState = new(ExplorerKeyOwner.Other, "Files.exe");
-        window.Activate();
-        await WaitFor(() => page.ExplorerKey.IsChecked == false, "the change");
-        other.Close();
-    }
-
-    [AvaloniaFact]
-    public async Task Windows_e_needs_an_installed_copy()
-    {
-        _shell.IsInstalled = false;
-        _shell.Restart();
-        var (_, page) = await OpenPage();
-        Assert.True(page.ExplorerKey is { IsVisible: true, IsEnabled: false, IsChecked: false });
-        Assert.Contains("installed", page.ExplorerKeyNote);
-    }
-
     // Everyone can use it
 
     [AvaloniaFact]
@@ -368,7 +295,7 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal(AppVersion.Text, page.Version.Text);
         Assert.True(new Rect(window.ClientSize).Contains(new Rect(page.Version.TranslatePoint(default, window)!.Value, page.Version.Bounds.Size)));
 
-        Control[] expected = [page.ExplorerKey, page.JumpList, page.Extensions, page.HiddenItems, page.PreviewPane,
+        Control[] expected = [page.JumpList, page.Extensions, page.HiddenItems, page.PreviewPane,
             page.Powerline, .. page.PowerlineOptions, page.Pictures, page.RemoveHookButtons.Single()];
         foreach (var control in expected)
         {

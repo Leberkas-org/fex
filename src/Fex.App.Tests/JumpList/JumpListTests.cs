@@ -102,10 +102,10 @@ public sealed class JumpListTests : IDisposable
     }
 
     [Fact]
-    public void Uninstalling_runs_every_step()
+    public void Setup_runs_every_step()
     {
         var done = "";
-        Uninstalling.Run(() => throw new InvalidOperationException(), () => done += "a", () => throw new IOException(), () => done += "b");
+        SetupSteps.Run(() => throw new InvalidOperationException(), () => done += "a", () => throw new IOException(), () => done += "b");
         Assert.Equal("ab", done);
     }
 }

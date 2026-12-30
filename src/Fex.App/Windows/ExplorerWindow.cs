@@ -167,7 +167,6 @@ public sealed class ExplorerWindow : Window
             ShowCutItems();
             if (isOpened)
                 programs.Search.Start();
-            SettingsPage?.ReadExplorerKey();
         };
         UpdatePreviewVisibility();
     }
@@ -394,7 +393,7 @@ public sealed class ExplorerWindow : Window
     {
         if (SettingsPage is not null)
             return;
-        SettingsPage = new SettingsPage(_settingsFeature, _post, CloseSettings);
+        SettingsPage = new SettingsPage(_settingsFeature, CloseSettings);
         _content.Children[0].IsVisible = false;
 
         // Its segments belong to the hidden files. It only shows what the options do.

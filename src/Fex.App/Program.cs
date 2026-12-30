@@ -3,7 +3,6 @@ using Avalonia.Threading;
 using Fex.App.Startup;
 using Fex.App.Updates;
 using Fex.Windows.JumpList;
-using Fex.Windows.Settings;
 using Velopack;
 using Velopack.Locators;
 
@@ -24,8 +23,7 @@ internal static class Program
         // Without the setting, a second start would install an update underneath the open windows.
         VelopackApp.Build()
             .SetAutoApplyOnStartup(false)
-            .OnBeforeUninstallFastCallback(_ => Uninstalling.Run(
-                () => new ExplorerKey().Set(false),
+            .OnBeforeUninstallFastCallback(_ => SetupSteps.Run(
                 () => new TaskbarJumpList(VelopackLocator.Current.AppUserModelId).Delete()))
             .Run();
 
@@ -40,7 +38,7 @@ internal static class Program
         {
             // The dispatcher is only touched when something is posted, because the first thread to do so becomes the UI thread.
             var host = AppHost.Start(
-                new DataFolder(Profile.DataFolder), Profile.IsInstalled(VelopackLocator.Current),
+                new DataFolder(Profile.DataFolder),
                 VelopackUpdater.For(Profile, VelopackLocator.Current), Profile.JumpList(VelopackLocator.Current), action => Dispatcher.UIThread.Post(action));
             var app = AppBuilder.Configure(() => new App { Host = host }).UsePlatformDetect();
             var result = app.StartWithClassicDesktopLifetime(args);

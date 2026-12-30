@@ -221,7 +221,6 @@ public sealed class PictureTests
     public async Task Settings(string theme)
     {
         using var shell = new TestShell();
-        shell.KeyState = new(Fex.Core.Settings.ExplorerKeyOwner.Other, "Files.exe");
         shell.Services.Settings.ApproveHooks(@"C:\Projects\fex", true);
         Palette.Current.Apply(Theme(theme));
         var window = await shell.Open();

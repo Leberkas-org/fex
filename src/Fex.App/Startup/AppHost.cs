@@ -41,18 +41,17 @@ public sealed class AppHost
     }
 
     /// <summary>Starts on another thread, so that the first window can be prepared meanwhile.</summary>
-    /// <param name="isInstalled">Whether setup has installed this copy.</param>
     /// <param name="updater">Null if this copy is not to be updated.</param>
     /// <param name="jumpList">Null if this copy must not change it.</param>
     /// <param name="post">Runs an action on the UI thread.</param>
     /// <param name="replacements">Come last, so that what they add takes the place of the rest. For tests.</param>
     public static AppHost Start(
-        DataFolder folder, bool isInstalled, IUpdater? updater, IJumpList? jumpList, Action<Action> post,
+        DataFolder folder, IUpdater? updater, IJumpList? jumpList, Action<Action> post,
         params IEnumerable<ISetupContainer> replacements) => new(
     [
         new CommonSetup(folder, post),
         new ActorsSetup(),
-        new SettingsSetup(isInstalled),
+        new SettingsSetup(),
         new FilesSetup(),
         new NavigationSetup(),
         new TabsSetup(),
