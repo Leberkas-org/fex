@@ -51,6 +51,9 @@ public sealed class AppUpdates : IDisposable
     /// <summary>Decided when the app ends.</summary>
     public InstallMode Mode { get; private set; }
 
+    /// <summary>The look for what an earlier run has downloaded.</summary>
+    internal Task FirstLook { get; private set; } = Task.CompletedTask;
+
     public event Action? Changed;
 
     /// <summary>The app has to end now. What it remembers of its windows must not change any more.</summary>
@@ -60,7 +63,7 @@ public sealed class AppUpdates : IDisposable
     {
         if (_updater is null || _timer is not null)
             return;
-        Task.Run(() => Search(() => Task.FromResult(_updater.FindDownloaded())));
+        FirstLook = Task.Run(() => Search(() => Task.FromResult(_updater.FindDownloaded())));
         _timer = _time.CreateTimer(_ => _ = Search(() => _updater.Download(_cancellation.Token)), null, FirstSearch, SearchInterval);
     }
 

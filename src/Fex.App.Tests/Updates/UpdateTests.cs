@@ -82,10 +82,17 @@ public abstract class UpdateTestBase : IDisposable
 /// <summary>Finding and downloading.</summary>
 public sealed class UpdateSearchTests : UpdateTestBase
 {
+    /// <summary>The clock jumps over the ten seconds that are left for the first look, during which nothing else is searched.</summary>
+    private Task Start()
+    {
+        Updates.Start();
+        return Updates.FirstLook;
+    }
+
     [AvaloniaFact]
     public async Task Searches_shortly_after_the_start_and_then_regularly()
     {
-        Updates.Start();
+        await Start();
         Shell.Clock.Advance(AppUpdates.FirstSearch - TimeSpan.FromMilliseconds(1));
         Assert.Equal(0, Updater.Searches);
         Shell.Clock.Advance(TimeSpan.FromMilliseconds(1));
@@ -112,7 +119,7 @@ public sealed class UpdateSearchTests : UpdateTestBase
     public async Task Failed_search_or_download_is_silent_and_repeated()
     {
         var window = await Shell.Open();
-        Updates.Start();
+        await Start();
 
         // It may fail before or after it has begun to wait.
         Updater.Newer = () => throw new HttpRequestException("offline");
@@ -140,7 +147,7 @@ public sealed class UpdateSearchTests : UpdateTestBase
     {
         var gate = new TaskCompletionSource<string?>();
         Updater.Newer = () => gate.Task;
-        Updates.Start();
+        await Start();
         Shell.Clock.Advance(AppUpdates.FirstSearch);
         await WaitFor(() => Updater.Searches == 1, "a search");
         Shell.Clock.Advance(AppUpdates.SearchInterval);
