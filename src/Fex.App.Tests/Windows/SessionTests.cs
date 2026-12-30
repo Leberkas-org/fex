@@ -64,6 +64,23 @@ public sealed class SessionTests : IDisposable
         }
     }
 
+    // Ending
+
+    [AvaloniaFact]
+    public async Task Closing_the_last_window_starts_no_tab_that_was_never_shown()
+    {
+        await OpenTabs("one", "two", "three", "four");
+        CloseAll();
+        Assert.Equal("[one] two three four", await AfterRestart());
+        var tabs = Windows[0].Tabs.All.ToList();
+
+        // The app ends before the window has put its tabs away.
+        _shell.Services.Windows.LastClosed += _shell.Services.Dispose;
+        Windows[0].Close();
+        Assert.Equal([true, false, false, false], tabs.Select(t => t.HasOpened || t.IsLoading));
+        _shell.Restart();
+    }
+
     // Starting
 
     [AvaloniaFact]

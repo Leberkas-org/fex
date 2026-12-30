@@ -1045,11 +1045,13 @@ public sealed class ExplorerWindow : Window
         _activities.Close();
         Repository.Dispose();
         Solutions.Dispose();
-        foreach (var tab in Tabs.All.ToList())
-        {
-            Tabs.Remove(tab);
+
+        // All of them end first. A tab that is taken out activates the next one, which would then open its folder.
+        var tabs = Tabs.All.ToList();
+        foreach (var tab in tabs)
             tab.Dispose();
-        }
+        foreach (var tab in tabs)
+            Tabs.Remove(tab);
     }
 
     protected override void OnClosing(WindowClosingEventArgs e)
