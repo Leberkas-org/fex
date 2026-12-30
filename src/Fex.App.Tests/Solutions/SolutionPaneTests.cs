@@ -419,7 +419,7 @@ public sealed class SolutionPaneTests : RepositoryTestBase
         await WaitFor(() => PaneOf(window).IsEffectivelyVisible, "the solution again");
         Click(pane.ChangesButton);
         Assert.False(Settings.Current.PrefersSolution);
-        Assert.True(window.RepositoryPane.Changes.IsEffectivelyVisible);
+        await WaitFor(() => window.RepositoryPane.Changes.IsEffectivelyVisible, "the changes");
 
         // The segment of the status bar leads to the changes from every view.
         Click(pane.SolutionButton);
