@@ -438,10 +438,10 @@ The tests start the real programs without a window, with a stand-in for Claude C
 
 | Scenario | Passed | Open |
 |---|---|---|
-| Open a folder | Test: `Powershell_and_claude_code_open_in_the_folder`, `Buttons_open_the_shown_folder_and_not_the_selected_one` | The window comes to the front |
+| Open a folder | Test: `Powershell_and_claude_code_open_in_the_folder`, `Buttons_open_the_shown_folder_and_not_the_selected_one`; by hand: the window comes to the front |  |
 | Subfolder is selected | Test: `Buttons_open_the_shown_folder_and_not_the_selected_one` |  |
 | Only Windows PowerShell is installed | Test: `Newest_powershell_is_preferred` |  |
-| Start a session | Test: `Powershell_and_claude_code_open_in_the_folder` | With the real Claude Code |
+| Start a session | Test: `Powershell_and_claude_code_open_in_the_folder`; by hand: with the real Claude Code |  |
 | Leave the session | Test: `Powershell_and_claude_code_open_in_the_folder` |  |
 | Not installed | Test: `Claude_code_follows_installing_and_removing` |  |
 | Installed while the app is running | Test: `Claude_code_follows_installing_and_removing` |  |
@@ -449,7 +449,7 @@ The tests start the real programs without a window, with a stand-in for Claude C
 | No folder is shown | Test: `Buttons_are_disabled_where_no_folder_is_shown` |  |
 | Start fails | Test: `Failures_are_shown_with_their_reason`, `What_cannot_be_started_gives_the_reason` |  |
 | Screen reader | Test: `Buttons_open_the_shown_folder_and_not_the_selected_one` |  |
-| Close the app | - | Close fex with a terminal window open |
+| Close the app | By hand |  |
 | App was started from a Claude Code session | Test: `Environment_is_that_of_the_user_and_not_of_this_process` |  |
 
 ## run-scripts
@@ -466,7 +466,7 @@ The tests start the real programs without a window, with a stand-in for Claude C
 | Script ends | Test: `Scripts_of_every_type_run_once_in_their_folder` |  |
 | Unusual names | Test: `Scripts_of_every_type_run_once_in_their_folder` |  |
 | Script is on a network share | Test: `Scripts_on_a_network_share` |  |
-| Close the app | - | Close fex while a script runs |
+| Close the app | By hand |  |
 | Start fails | Test: `Failure_to_run_is_shown`, `What_cannot_be_started_gives_the_reason` |  |
 | Double-click a script | Test: `Double_click_in_the_list_opens_the_file` |  |
 | Keyboard | Test: `Keys_run_it_only_from_the_button` |  |

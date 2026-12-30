@@ -6,7 +6,7 @@ Build `add-settings-page` first. Tests run headless or on an invisible desktop, 
 
 - [x] 1.1 Try every line of the table in design decision 2 with all names from the specification, in scripts that write their own path and current folder to a file; verify each ran exactly once with the right values, settle the line for batch files, and record the results in `design.md`
 - [x] 1.2 Try scripts of all types on a network share such as `\\localhost\c$`; verify the current folder is as specified, or record what is not possible and stop for a decision
-- [ ] 1.3 With the user, open PowerShell from a published trial program; verify the window comes to the front in the default terminal and outlives the program
+- [x] 1.3 With the user, open PowerShell from a published trial program; verify the window comes to the front in the default terminal and outlives the program
 
 ## 2. Services
 
@@ -29,5 +29,5 @@ Build `add-settings-page` first. Tests run headless or on an invisible desktop, 
 
 ## 5. Integration checks
 
-- [ ] 5.1 With the user and the published app, open PowerShell and Claude Code, run a script of each type, and close fex meanwhile; verify all windows come to the front and stay open
-- [ ] 5.2 Walk through every scenario of this change; verify results are recorded in `docs/scenarios.md`
+- [x] 5.1 With the user and the published app, open PowerShell and Claude Code, run a script of each type, and close fex meanwhile; verify all windows come to the front and stay open
+- [x] 5.2 Walk through every scenario of this change; verify results are recorded in `docs/scenarios.md`
