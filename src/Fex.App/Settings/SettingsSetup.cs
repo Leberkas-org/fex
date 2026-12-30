@@ -1,4 +1,5 @@
 using Fex.App.Startup;
+using Fex.Core.JumpList;
 using Fex.Core.Settings;
 using Fex.Windows.Navigation;
 using Fex.Windows.Settings;
@@ -16,6 +17,7 @@ internal sealed class SettingsSetup(bool isInstalled) : IServiceSetupContainer
         services.AddSingleton(p => new SettingsStore(p.GetRequiredService<DataFolder>().Path, KnownFolders.ForQuickAccess));
         if (isInstalled)
             services.AddSingleton<IExplorerKey>(_ => new ExplorerKey());
-        services.AddSingleton(p => new SettingsFeature(p.GetRequiredService<SettingsStore>(), p.GetService<IExplorerKey>()));
+        services.AddSingleton(p => new SettingsFeature(
+            p.GetRequiredService<SettingsStore>(), p.GetService<IExplorerKey>(), p.GetService<IJumpList>() is not null));
     }
 }

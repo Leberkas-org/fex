@@ -57,6 +57,12 @@ public sealed record AppSettings
     /// <summary>Roots of the repositories whose hooks the user always allows.</summary>
     public IReadOnlyList<string> HookRepositories { get; init; } = [];
 
+    /// <summary>Whether the menu of the taskbar icon shows the Quick access folders.</summary>
+    public bool ShowJumpList { get; init; } = true;
+
+    /// <summary>Paths of pinned folders the user has removed from that menu. Windows forgets them.</summary>
+    public IReadOnlyList<string> JumpListHidden { get; init; } = [];
+
     /// <summary>Paths of the Quick access folders. Null until the app has started once.</summary>
     public IReadOnlyList<string>? Pins { get; init; }
 }

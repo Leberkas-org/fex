@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\Fex.Core.Tests\TempFolder.cs" Link="TempFolder.cs" />
+    <Compile Include="..\Fex.Core.Tests\JumpList\TestJumpList.cs" Link="JumpList\TestJumpList.cs" />
     <Compile Include="..\Fex.Core.Tests\Git\GitSandbox.cs" Link="GitSandbox.cs" />
     <PackageReference Include="Avalonia.Headless.XUnit" />
     <ProjectReference Include="..\Fex.App\Fex.App.csproj" />

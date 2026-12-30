@@ -57,6 +57,31 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void Folder_hidden_in_the_taskbar_menu_comes_back_when_it_is_unpinned()
+    {
+        using (var first = Open(@"C:\a", @"C:\b", @"C:\c"))
+        {
+            var changes = 0;
+            first.Changed += () => changes++;
+            first.HideInJumpList([@"C:\a", @"C:\b"]);
+            first.PinAt(0, [Folder(@"C:\b")]);
+            Assert.Equal([@"C:\a", @"C:\b"], first.Current.JumpListHidden);
+            Assert.Equal(0, changes);
+        }
+
+        using (var second = Open())
+        {
+            Assert.Equal([@"C:\a", @"C:\b"], second.Current.JumpListHidden);
+            second.Unpin(Folder(@"c:\A"));
+            second.Pin(Folder(@"C:\a"));
+            Assert.Equal([@"C:\b"], second.Current.JumpListHidden);
+        }
+
+        using var third = Open();
+        Assert.Equal([@"C:\b"], third.Current.JumpListHidden);
+    }
+
+    [Fact]
     public void Damaged_file_is_kept_and_replaced_by_defaults()
     {
         var path = _temp.File("settings.json", "{ \"WindowWidth\": 12");
@@ -165,7 +190,9 @@ public sealed class SettingsStoreTests : IDisposable
 
         using var store = Open(@"C:\Users");
 
-        Assert.Equal(new AppSettings() with { Pins = store.Current.Pins, HookRepositories = store.Current.HookRepositories }, store.Current);
+        Assert.Equal(new AppSettings() with { Pins = store.Current.Pins, HookRepositories = store.Current.HookRepositories, JumpListHidden = store.Current.JumpListHidden }, store.Current);
+        Assert.True(store.Current.ShowJumpList);
+        Assert.Empty(store.Current.JumpListHidden);
         Assert.Equal([Folder(@"C:\Users")], store.Pins);
         Assert.False(store.AreHooksApproved("X"));
         store.ApproveHooks("X", true);

@@ -117,6 +117,19 @@ public sealed class SettingsStore : IPinnedFolders, IDisposable
             ],
         });
 
+    /// <summary>Does not raise <see cref="Changed"/>, because no window shows it.</summary>
+    public void HideInJumpList(IReadOnlyList<string> paths)
+    {
+        lock (_lock)
+        {
+            if (_settings.JumpListHidden.SequenceEqual(paths))
+                return;
+            _settings = _settings with { JumpListHidden = paths };
+        }
+
+        SaveSoon();
+    }
+
     public FolderView ViewOf(Location location)
     {
         lock (_lock)
@@ -155,12 +168,17 @@ public sealed class SettingsStore : IPinnedFolders, IDisposable
             if (ReferenceEquals(changed, _pins))
                 return;
             _pins = changed;
-            _settings = _settings with { Pins = [.. changed.Select(p => p.Path)] };
+            var paths = changed.Select(p => p.Path).ToList();
+            _settings = _settings with { Pins = paths, JumpListHidden = Pinned(_settings.JumpListHidden, paths) };
         }
 
         SaveSoon();
         PinsChanged?.Invoke();
     }
+
+    /// <summary>Those of the hidden folders that are still pinned. Unpinning a folder is how the user brings it back.</summary>
+    private static IReadOnlyList<string> Pinned(IReadOnlyList<string> hidden, List<string> pins) =>
+        [.. hidden.Where(h => pins.Contains(h, StringComparer.OrdinalIgnoreCase))];
 
     private void SaveSoon()
     {

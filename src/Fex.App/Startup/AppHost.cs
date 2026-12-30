@@ -1,5 +1,6 @@
 using Fex.App.Files;
 using Fex.App.Git;
+using Fex.App.JumpList;
 using Fex.App.Navigation;
 using Fex.App.Previews;
 using Fex.App.Programs;
@@ -9,6 +10,7 @@ using Fex.App.StatusBar;
 using Fex.App.Tabs;
 using Fex.App.Updates;
 using Fex.App.Windows;
+using Fex.Core.JumpList;
 using Fex.Core.Sessions;
 using Fex.Core.Settings;
 using Microsoft.Extensions.Configuration;
@@ -41,10 +43,12 @@ public sealed class AppHost
     /// <summary>Starts on another thread, so that the first window can be prepared meanwhile.</summary>
     /// <param name="isInstalled">Whether setup has installed this copy.</param>
     /// <param name="updater">Null if this copy is not to be updated.</param>
+    /// <param name="jumpList">Null if this copy must not change it.</param>
     /// <param name="post">Runs an action on the UI thread.</param>
     /// <param name="replacements">Come last, so that what they add takes the place of the rest. For tests.</param>
     public static AppHost Start(
-        DataFolder folder, bool isInstalled, IUpdater? updater, Action<Action> post, params IEnumerable<ISetupContainer> replacements) => new(
+        DataFolder folder, bool isInstalled, IUpdater? updater, IJumpList? jumpList, Action<Action> post,
+        params IEnumerable<ISetupContainer> replacements) => new(
     [
         new CommonSetup(folder, post),
         new ActorsSetup(),
@@ -58,6 +62,7 @@ public sealed class AppHost
         new StatusBarSetup(),
         new ProgramsSetup(),
         new UpdatesSetup(updater),
+        new JumpListSetup(jumpList),
         new WindowsSetup(),
         .. replacements,
     ]);
@@ -85,6 +90,7 @@ public sealed class AppHost
         _host = null;
         host.Services.GetRequiredService<AppUpdates>().Dispose();
         host.Services.GetRequiredService<SessionStore>().Dispose();
+        host.Services.GetService<JumpListUpdates>()?.Dispose();
         host.Services.GetRequiredService<Portraits>().Dispose();
         host.Services.GetRequiredService<Clones>().Dispose();
         try

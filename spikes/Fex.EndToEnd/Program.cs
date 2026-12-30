@@ -45,6 +45,7 @@ try
         case "git": checks.Repository(); break;
         case "status-bar": checks.StatusBar(); break;
         case "git-speed": checks.RepositorySpeed(args[3]); break;
+        case "jump-list": checks.JumpList(); break;
         case "solution": checks.Solution(); break;
         case "solution-speed": checks.SolutionSpeed(args[3]); break;
         default: throw new ArgumentException(args[2]);
@@ -894,6 +895,45 @@ internal sealed class Checks(string exe, string root, string profile)
     }
 
     /// <summary>A settings file of an earlier version, without the entries that came later.</summary>
+    /// <summary>What an entry of the Jump List does. The real list is not touched, because this is a copy for testing.</summary>
+    public void JumpList()
+    {
+        var folder = Path.Combine(root, "Ärger & Söhne (50 %)");
+        Directory.CreateDirectory(folder);
+        var before = JumpListsWith(root);
+        Process Choose(string argument)
+        {
+            var start = new ProcessStartInfo(exe) { UseShellExecute = false, Arguments = argument };
+            start.Environment["FEX_PROFILE"] = profile;
+            return Process.Start(start)!;
+        }
+
+        bool Appears(string title) => Wait(() => OwnWindows().Any(w => w.Title.StartsWith(title, StringComparison.Ordinal)));
+
+        _app = Choose($"\"{folder}\"");
+        That("a folder opens while the app is closed", Appears("Ärger & Söhne (50 %) - fex"));
+        Choose("\"C:\\\\\"").WaitForExit(5000);
+        That("the root of a drive opens in a new window", Wait(() => OwnWindows().Count(w => w.Title.EndsWith(" - fex", StringComparison.Ordinal)) == 2)
+            && OwnWindows().Any(w => w.Title.Contains("C:", StringComparison.Ordinal)));
+        Choose($"\"{Path.Combine(root, "gone")}\"").WaitForExit(5000);
+        That("a missing folder opens a window that names it", Wait(() => OwnWindows().Any(w => w.Title.Length > 0
+            && Find(w.Handle, ControlType.Text, n => n.Contains("gone' could not be found", StringComparison.Ordinal)) is not null)));
+
+        // The list would have been written one second after the start.
+        Thread.Sleep(2000);
+        That("a copy for testing writes no list", JumpListsWith(root) == before);
+    }
+
+    /// <summary>The files of all Jump Lists that mention a path.</summary>
+    private static int JumpListsWith(string path)
+    {
+        var folder = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Microsoft\Windows\Recent\CustomDestinations");
+        var text = System.Text.Encoding.Unicode.GetBytes(path);
+        return new DirectoryInfo(folder).GetFiles().Where(f => f.LastWriteTimeUtc > DateTime.UtcNow.AddMinutes(-5))
+            .Count(f => System.IO.File.ReadAllBytes(f.FullName).AsSpan().IndexOf(text) >= 0);
+    }
+
     public void OldSettings()
     {
         System.IO.File.WriteAllText(GitSettings, "[user]\nname = Sam Example\nemail = sam@example.com\n[init]\ndefaultBranch = main\n");

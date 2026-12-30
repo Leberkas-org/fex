@@ -82,6 +82,14 @@ internal static partial class Native
         }
     }
 
+    /// <summary>A new object of a class that runs in this process.</summary>
+    public static T Create<T>(Guid classId, Guid iid)
+    {
+        const uint inProcess = 1;
+        Check(CoCreateInstance(classId, 0, inProcess, iid, out var pointer));
+        return Wrap<T>(pointer);
+    }
+
     public static void Check(int result) => Marshal.ThrowExceptionForHR(result);
 
     [LibraryImport("shell32", StringMarshalling = StringMarshalling.Utf16)]
@@ -101,6 +109,8 @@ internal static partial class Native
     [LibraryImport("shell32")] public static partial void ILFree(nint pidl);
     [LibraryImport("shell32")] public static unsafe partial int SHCreateShellItemArrayFromIDLists(uint count, nint* pidls, out nint array);
     [LibraryImport("shell32", StringMarshalling = StringMarshalling.Utf16)] public static unsafe partial nint SHGetFileInfoW(string path, uint attributes, ShellFileInfo* info, uint size, uint flags);
+    [LibraryImport("shell32")] public static partial int SHGetStockIconInfo(int id, uint flags, ref StockIconInfo info);
+    [LibraryImport("ole32")] public static partial int PropVariantClear(ref PropertyText value);
     [LibraryImport("shell32")] public static partial int SHGetKnownFolderPath(in Guid folder, uint flags, nint token, out nint path);
     [LibraryImport("shlwapi", StringMarshalling = StringMarshalling.Utf16)] public static partial int StrCmpLogicalW(string a, string b);
     [LibraryImport("gdi32")] public static unsafe partial int GetObjectW(nint handle, int size, GdiBitmap* result);

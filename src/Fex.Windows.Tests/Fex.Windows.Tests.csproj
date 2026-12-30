@@ -1,4 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\Fex.Core.Tests\TempFolder.cs" Link="TempFolder.cs" />
     <ProjectReference Include="..\Fex.Windows\Fex.Windows.csproj" />

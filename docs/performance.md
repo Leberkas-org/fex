@@ -106,6 +106,16 @@ Measured with the check `solution-speed` on a generated solution with 300 projec
   targets still hold.
 - The program is 49.3 MB.
 
+## Jump List
+
+Measured with the check `speed` on 2026-12-30, the builds before and after this change in turns, two runs of 15 starts each. The list
+is written one second after the start, on a thread of its own, and not in copies for testing, so it is not part of these times.
+
+| | Before | After |
+|---|---|---|
+| Start until the window shows the folder and answers, medians | 397, 375 ms | 379, 403 ms |
+| Longest stall while loading 100,000 files, medians | 11, 10 ms | 13, 11 ms |
+
 ## Previews
 
 Measured with the check `preview-speed`, from the arrow key on, in ms. 100 ms of each time is the wait for further keys. The C# file has

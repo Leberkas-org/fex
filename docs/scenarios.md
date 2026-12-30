@@ -551,3 +551,27 @@ App means the check `solution`. The look in all themes and at the smallest width
 | Preview pane outside of a repository | Test: `Solution_outside_of_a_repository`, `No_solution` |  |
 | Solution was used last, repository without a solution | Test: `Views_of_a_repository_with_a_solution`, `View_used_last_counts_in_every_window_and_after_a_restart`, `Slow_git` |  |
 | Git refuses a repository with a solution | Test: `Refused_repository_with_a_solution` |  |
+
+## taskbar-jump-list
+
+App means the check `jump-list`. It starts the published app with the arguments of an entry. The real taskbar was not used yet.
+
+| Scenario | Passed | Open |
+|---|---|---|
+| Open the Jump List | Test: `Follows_the_pins`, `Writes_replaces_empties_and_deletes`; the published app wrote all pins in their order | Look at it in the taskbar |
+| More pins than entries | Test: `First_ones_are_shown_if_there_are_too_many` |  |
+| Folders with the same name | Test: `Everything_can_be_read_back` | See the tooltip |
+| No pins | Test: `Follows_the_pins`, `Writes_replaces_empties_and_deletes` |  |
+| Pin, unpin, move | Test: `Follows_the_pins`, `Pins_and_the_option_reach_the_menu` |  |
+| App is not running | Test: `Last_change_is_written_before_the_app_ends` | Look at it in the taskbar |
+| Choose a folder while the app is running, while it is not | App | The focus, with a click in the taskbar |
+| Root of a drive | Test: `Arguments_reach_a_program_unchanged`; App |  |
+| Folder no longer exists | App |  |
+| Remove an entry | Test: `Removed_folder_stays_away_but_pinned` | "Remove from this list" in Windows |
+| Restart, pin again | Test: `Removed_folder_stays_away_but_pinned`, `Pinning_again_quickly_brings_it_back` |  |
+| Turn off, turn on again | Test: `Option_turns_it_off_and_on`, `Removal_is_kept_while_the_option_is_off`, `Pins_and_the_option_reach_the_menu` |  |
+| Windows refuses the group | Test: `Refused_group_is_committed_and_another_failure_is_not` |  |
+| Pinned network folder is unreachable | Test: `Unreachable_and_missing_folders_cause_no_delay` |  |
+| Copy without setup | The published app wrote its list; Test: `Program_without_an_id_leaves_it_to_windows` |  |
+| Test profile | Test: `Only_a_test_profile_has_none`, `Copy_for_testing_changes_nothing`; App |  |
+| Uninstall | Test: `Writes_replaces_empties_and_deletes`, `Uninstalling_runs_every_step` | With an installed copy |

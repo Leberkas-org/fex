@@ -13,6 +13,7 @@ using Fex.Core.Settings;
 using Fex.Core.StatusBar;
 using Fex.Core.Tests;
 using Fex.Core.Tests.Git;
+using Fex.Core.Tests.JumpList;
 using Fex.Windows.Files;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -41,7 +42,7 @@ public sealed class TestShell : IDisposable, IShellLauncher, IShellMenu, IFileCl
     }
 
     private RunningApp Start() => new(AppHost.Start(
-        new DataFolder(_settingsFolder.Path), isInstalled: false, updater: null, action => Dispatcher.UIThread.Post(action), new StandIns(this)));
+        new DataFolder(_settingsFolder.Path), isInstalled: false, updater: null, JumpList, action => Dispatcher.UIThread.Post(action), new StandIns(this)));
 
     /// <summary>Takes the place of everything that would leave traces outside of the test.</summary>
     private sealed class StandIns(TestShell shell) : IServiceSetupContainer
@@ -106,6 +107,9 @@ public sealed class TestShell : IDisposable, IShellLauncher, IShellMenu, IFileCl
 
     /// <summary>Counts after a restart.</summary>
     public bool IsInstalled { get; set; } = true;
+
+    /// <summary>The menu of the taskbar icon. Null for a copy that must not change it. Counts after a restart.</summary>
+    public TestJumpList? JumpList { get; set; } = new();
 
     /// <summary>What Windows+E opens.</summary>
     public ExplorerKeyState KeyState { get; set; } = new(ExplorerKeyOwner.Windows);

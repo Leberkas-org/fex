@@ -8,6 +8,7 @@ using Fex.App.Startup;
 using Fex.App.Updates;
 using Fex.App.Windows;
 using Fex.Core.ContextMenu;
+using Fex.Core.JumpList;
 using Fex.Core.Sessions;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -84,7 +85,13 @@ public sealed partial class App : Application
         Open(desktop.Args ?? []);
 
         // Late enough not to slow down the start, and usually before the first right-click.
-        DispatcherTimer.RunOnce(() => _ = services.GetRequiredService<IShellMenu>().Prepare(), TimeSpan.FromSeconds(1));
+        DispatcherTimer.RunOnce(
+            () =>
+            {
+                _ = services.GetRequiredService<IShellMenu>().Prepare();
+                services.GetService<JumpListUpdates>()?.Start();
+            },
+            TimeSpan.FromSeconds(1));
         _updates.Start();
         Program.Instance?.Listen(arguments => Dispatcher.UIThread.Post(() => Open(arguments)));
     }

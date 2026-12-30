@@ -1,3 +1,5 @@
+using Fex.Core.JumpList;
+using Fex.Windows.JumpList;
 using Velopack.Locators;
 
 namespace Fex.App.Startup;
@@ -8,8 +10,11 @@ public sealed class AppProfile(string? test)
 {
     public bool IsTest { get; } = !string.IsNullOrEmpty(test);
 
-    /// <summary>Whether setup has installed this copy. Only such a copy may change anything outside of its own folders.</summary>
+    /// <summary>Whether setup has installed this copy. Only such a copy may take shortcuts of Windows.</summary>
     public bool IsInstalled(IVelopackLocator locator) => !IsTest && locator.CurrentlyInstalledVersion is not null;
+
+    /// <summary>The menu of the taskbar icon, which every copy has for itself. Null for one for testing.</summary>
+    public IJumpList? JumpList(IVelopackLocator locator) => IsTest ? null : new TaskbarJumpList(locator.AppUserModelId);
 
     public string Name { get; } = string.IsNullOrEmpty(test) ? "fex" : $"fex-{test}";
 

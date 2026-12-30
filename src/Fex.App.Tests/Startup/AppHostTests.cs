@@ -190,7 +190,7 @@ public sealed class AppHostTests : IDisposable
     private AppHost Start(params IEnumerable<ISetupContainer> more) => Start(false, more);
 
     private AppHost Start(bool isInstalled, params IEnumerable<ISetupContainer> more) =>
-        AppHost.Start(new DataFolder(_temp.Path), isInstalled, updater: null, a => Dispatcher.UIThread.Post(a), more);
+        AppHost.Start(new DataFolder(_temp.Path), isInstalled, updater: null, jumpList: null, a => Dispatcher.UIThread.Post(a), more);
 
     private sealed class Extra(Action<IServiceCollection> add) : IServiceSetupContainer
     {

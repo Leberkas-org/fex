@@ -41,6 +41,8 @@ internal sealed class SettingsPage : Border
         AutomationProperties.SetLiveSetting(_explorerKeyNote, AutomationLiveSetting.Polite);
         AutomationProperties.SetLiveSetting(_explorerKeyError, AutomationLiveSetting.Assertive);
         _explorerKeyError.IsVisible = false;
+        JumpList = Switch("Quick access in the taskbar menu", isOn => _settings.Update(s => s with { ShowJumpList = isOn }));
+        JumpList.IsEnabled = feature.HasJumpList;
         Extensions = Switch("File name extensions", isOn => _settings.Update(s => s with { ShowExtensions = isOn }));
         HiddenItems = Switch("Hidden items", isOn => _settings.Update(s => s with { ShowHiddenItems = isOn }));
         PreviewPane = Switch("Preview pane", isOn => _settings.Update(s => s with { ShowPreviewPane = isOn }));
@@ -67,6 +69,9 @@ internal sealed class SettingsPage : Border
             {
                 Heading("Windows"),
                 Option(ExplorerKey, _explorerKeyNote, _explorerKeyError),
+                Described(JumpList, feature.HasJumpList
+                    ? "Right-click fex in the taskbar to open a pinned folder. The names of the folders are visible there."
+                    : "Not available in a copy of fex for testing."),
                 Heading("Files"),
                 Option(Extensions), Option(HiddenItems), Option(PreviewPane),
                 Heading("Status bar"),
@@ -101,6 +106,8 @@ internal sealed class SettingsPage : Border
     internal Button Back { get; }
 
     internal ToggleSwitch ExplorerKey { get; }
+
+    internal ToggleSwitch JumpList { get; }
 
     internal ToggleSwitch Extensions { get; }
 
@@ -145,6 +152,7 @@ internal sealed class SettingsPage : Border
     {
         var settings = _settings.Current;
         _isUpdating = true;
+        JumpList.IsChecked = JumpList.IsEnabled && settings.ShowJumpList;
         Extensions.IsChecked = settings.ShowExtensions;
         HiddenItems.IsChecked = settings.ShowHiddenItems;
         PreviewPane.IsChecked = settings.ShowPreviewPane;
