@@ -431,3 +431,45 @@ The real shortcut was not tried yet. The tests use a registry key of their own.
 | Uninstall with the option on | Test: `Taking_and_returning_leaves_nothing_behind` | Uninstall an installed copy |
 | Uninstall while another program has it | Test: `Another_program_is_only_replaced_when_turned_on` |  |
 | Built from source or test profile | Test: `Windows_e_needs_an_installed_copy`, `Only_installed_copies_with_the_normal_profile_are_updated` |  |
+
+## terminal
+
+The tests start the real programs without a window, with a stand-in for Claude Code.
+
+| Scenario | Passed | Open |
+|---|---|---|
+| Open a folder | Test: `Powershell_and_claude_code_open_in_the_folder`, `Buttons_open_the_shown_folder_and_not_the_selected_one` | The window comes to the front |
+| Subfolder is selected | Test: `Buttons_open_the_shown_folder_and_not_the_selected_one` |  |
+| Only Windows PowerShell is installed | Test: `Newest_powershell_is_preferred` |  |
+| Start a session | Test: `Powershell_and_claude_code_open_in_the_folder` | With the real Claude Code |
+| Leave the session | Test: `Powershell_and_claude_code_open_in_the_folder` |  |
+| Not installed | Test: `Claude_code_follows_installing_and_removing` |  |
+| Installed while the app is running | Test: `Claude_code_follows_installing_and_removing` |  |
+| Unusual paths | Test: `Powershell_and_claude_code_open_in_the_folder` |  |
+| No folder is shown | Test: `Buttons_are_disabled_where_no_folder_is_shown` |  |
+| Start fails | Test: `Failures_are_shown_with_their_reason`, `What_cannot_be_started_gives_the_reason` |  |
+| Screen reader | Test: `Buttons_open_the_shown_folder_and_not_the_selected_one` |  |
+| Close the app | - | Close fex with a terminal window open |
+| App was started from a Claude Code session | Test: `Environment_is_that_of_the_user_and_not_of_this_process` |  |
+
+## run-scripts
+
+| Scenario | Passed | Open |
+|---|---|---|
+| Script is selected | Test: `Each_script_names_its_program` |  |
+| Other file | Test: `Each_script_names_its_program`, `Script_without_shown_text_is_not_offered` |  |
+| Select another file | Test: `Runs_what_is_shown_and_never_what_was_shown` |  |
+| Preview pane is closed | Test: `No_button_without_the_pane` |  |
+| Python is not installed | Test: `Program_that_is_not_installed_is_not_offered` |  |
+| Windows offers Python in its store | Test: `Python_of_the_store_does_not_count` |  |
+| Only the Linux subsystem has bash | Test: `Only_bash_of_git_counts` |  |
+| Script ends | Test: `Scripts_of_every_type_run_once_in_their_folder` |  |
+| Unusual names | Test: `Scripts_of_every_type_run_once_in_their_folder` |  |
+| Script is on a network share | Test: `Scripts_on_a_network_share` |  |
+| Close the app | - | Close fex while a script runs |
+| Start fails | Test: `Failure_to_run_is_shown`, `What_cannot_be_started_gives_the_reason` |  |
+| Double-click a script | Test: `Double_click_in_the_list_opens_the_file` |  |
+| Keyboard | Test: `Keys_run_it_only_from_the_button` |  |
+| Downloaded script | Test: `Downloaded_script_needs_an_answer_every_time`, `Mark_of_a_downloaded_file` |  |
+| Script without the mark | Test: `Runs_what_is_shown_and_never_what_was_shown`, `Mark_of_a_downloaded_file` |  |
+| Policy forbids scripts | Test: `Execution_policy_is_left_alone` | On a computer with such a policy |

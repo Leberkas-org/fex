@@ -35,14 +35,21 @@ public sealed class PreviewPane : Border, IDisposable
         VerticalContentAlignment = VerticalAlignment.Stretch,
     };
     private readonly TextBlock _note = new() { FontSize = 12, Margin = new Thickness(12, 6), TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _runText = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
     private readonly DispatcherTimer _slow;
     private (string Path, DateTime Modified, long Size)? _file;
     private PreviewRequest? _request;
     private IDisposable? _shown;
     private bool _isScaledDown, _isScalable;
 
-    public PreviewPane(PreviewService previews, Action<Action> post)
+    private readonly Func<string, string?> _runnerOf;
+    private readonly Border _runBar;
+    private string? _script;
+
+    /// <param name="runnerOf">The program that runs a file if it is a script, or null.</param>
+    public PreviewPane(PreviewService previews, Action<Action> post, Func<string, string?> runnerOf)
     {
+        _runnerOf = runnerOf;
         _session = previews.Open(update => post(() => OnUpdate(update)));
         _slow = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         _slow.Tick += (_, _) =>
@@ -62,12 +69,36 @@ public sealed class PreviewPane : Border, IDisposable
             if (_isScalable && _request is { } request)
                 Request(request.Path);
         };
-        Child = new DockPanel { Children = { _note, _content } };
+        Run = Ui.FlatButton(
+            new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Ui.Glyph("\uE768"), _runText } },
+            () =>
+            {
+                if (_script is not null)
+                    RunRequested?.Invoke(_script);
+            });
+        Run.Height = 32;
+        Run.Padding = new Thickness(10, 0);
+        _runBar = new Border
+        {
+            IsVisible = false, Height = 40, Padding = new Thickness(6, 0), BorderThickness = new Thickness(0, 0, 0, 1),
+            Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { Run } },
+        }.Themed(BorderBrushProperty, "Line");
+        _runBar.SizeChanged += (_, _) => ShowRunner(_script);
+        DockPanel.SetDock(_runBar, Dock.Top);
+        Child = new DockPanel { Children = { _runBar, _note, _content } };
         ShowMessage(Neutral);
     }
 
     /// <summary>The user follows a link in a document. With the path of the document and the address as it is in there.</summary>
     public event Action<string, string>? LinkActivated;
+
+    /// <summary>The user wants to run the script that is shown. With its path.</summary>
+    public event Action<string>? RunRequested;
+
+    /// <summary>Above the text of a script.</summary>
+    internal Button Run { get; }
+
+    internal bool CanRun => _runBar.IsVisible;
 
     internal const string Neutral = "Select a file to preview.";
 
@@ -151,6 +182,7 @@ public sealed class PreviewPane : Border, IDisposable
                 break;
             case { Result: PreviewResult.Text text }:
                 ShowText(text);
+                ShowRunner(update.Request.Path);
                 break;
             case { Result: PreviewResult.Image image }:
                 ShowImage(image);
@@ -180,6 +212,23 @@ public sealed class PreviewPane : Border, IDisposable
         _isScaledDown = _isScalable = false;
         _shown?.Dispose();
         _shown = null;
+        ShowRunner(null);
+    }
+
+    /// <summary>Looks again whether the shown script can be run, after a program was installed or removed.</summary>
+    public void UpdateRunner() => ShowRunner(_script);
+
+    /// <param name="script">The file whose text is shown, or null.</param>
+    private void ShowRunner(string? script)
+    {
+        _script = script;
+        var runner = script is null ? null : _runnerOf(script);
+        _runBar.IsVisible = runner is not null;
+        var name = $"Run with {runner}";
+        _runText.Text = _runBar.Bounds.Width is > 0 and < 200 ? "Run" : name;
+        ToolTip.SetTip(Run, name);
+        AutomationProperties.SetName(Run, name);
+        AutomationProperties.SetHelpText(Run, script is null ? "" : Path.GetFileName(script));
     }
 
     private void ShowMessage(string message) => Set(new TextBlock

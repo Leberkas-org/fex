@@ -88,8 +88,9 @@ public sealed class ExplorerWindow : Window
         _address.RepositoryEntered += address => _ = Git.Use(address);
         _commands = new FileCommandBar(this, services);
         _activity = new ActivityBar(Repository, services.Clones);
-        Preview = new PreviewPane(services.Previews, services.Post);
+        Preview = new PreviewPane(services.Previews, services.Post, path => services.Programs.Console?.RunnerOf(path));
         Preview.LinkActivated += (document, address) => _ = FollowLink(document, address);
+        Preview.RunRequested += path => _ = Files.RunScript(path);
         RepositoryPane = new RepositoryPane(Repository, Git, services) { IsVisible = false };
         RepositoryPane.Changes.OpenRequested += Reveal;
         _side = new Panel { Children = { Preview, RepositoryPane } };
@@ -111,7 +112,7 @@ public sealed class ExplorerWindow : Window
         Tabs.Changed += CloseSettings;
         services.Settings.Changed += OnSettingsChanged;
         Repository.Changed += UpdateSelection;
-        services.Editor.Changed += UpdateSelection;
+        services.Programs.Changed += UpdatePrograms;
         services.Updates.Changed += _commands.UpdateRestart;
         ConnectList();
 
@@ -127,13 +128,13 @@ public sealed class ExplorerWindow : Window
         {
             FocusList();
             isOpened = true;
-            services.Editor.Start();
+            services.Programs.Start();
         };
         Activated += (_, _) =>
         {
             ShowCutItems();
             if (isOpened)
-                services.Editor.Start();
+                services.Programs.Start();
             SettingsPage?.ReadExplorerKey();
         };
         UpdatePreviewVisibility();
@@ -487,6 +488,12 @@ public sealed class ExplorerWindow : Window
     }
 
     private void UpdateView() => UpdateSelection();
+
+    private void UpdatePrograms()
+    {
+        Preview.UpdateRunner();
+        UpdateSelection();
+    }
 
     private void OnSettingsChanged()
     {
@@ -987,7 +994,7 @@ public sealed class ExplorerWindow : Window
     {
         base.OnClosed(e);
         _services.Settings.Changed -= OnSettingsChanged;
-        _services.Editor.Changed -= UpdateSelection;
+        _services.Programs.Changed -= UpdatePrograms;
         _services.Updates.Changed -= _commands.UpdateRestart;
         Preview.Dispose();
         _activity.Close();

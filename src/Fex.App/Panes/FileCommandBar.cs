@@ -23,7 +23,7 @@ public sealed class FileCommandBar : Border
     private readonly Button _new, _cut, _copy, _paste, _rename, _delete;
     private readonly TextBlock _branchName = new() { FontSize = 12, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 180 };
     private readonly TextBlock _branchCounts = new() { FontSize = 12 };
-    private readonly StackPanel _git;
+    private readonly StackPanel _git, _edit;
     private readonly List<TextBlock> _gitTexts = [], _otherTexts = [];
 
     public FileCommandBar(ExplorerWindow window, AppServices services)
@@ -67,11 +67,30 @@ public sealed class FileCommandBar : Border
         Editor.Margin = new Thickness(4, 0);
         Editor.IsVisible = false;
         DockPanel.SetDock(Editor, Dock.Right);
+        PowerShell = Ui.IconButton("\uE756", "Open in PowerShell", () => _ = _window.Files.OpenPowerShell());
+        PowerShell.IsEnabled = false;
+        DockPanel.SetDock(PowerShell, Dock.Right);
+        ClaudeCode = Ui.IconButton("", "Start Claude Code here", () => _ = _window.Files.StartClaudeCode());
+        ClaudeCode.Margin = new Thickness(0, 0, 4, 0);
+        ClaudeCode.IsVisible = false;
+        DockPanel.SetDock(ClaudeCode, Dock.Right);
         Restart = Ui.IconButton("", "Restart to update", services.Updates.Restart);
         AddText(Restart, "\uE777", "Restart to update");
         ToolTip.SetShowOnDisabled(Restart, true);
         DockPanel.SetDock(Restart, Dock.Right);
 
+        _edit = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 4, Children = { Separator(), _cut, _copy, _paste, _rename, _delete },
+        };
+        Commands = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 4,
+            VerticalAlignment = VerticalAlignment.Center,
+            ClipToBounds = true,
+            Children = { _new, _edit, Separator(), sort, view, _git },
+        };
         Child = new DockPanel
         {
             Children =
@@ -79,18 +98,17 @@ public sealed class FileCommandBar : Border
                 Settings,
                 preview,
                 Editor,
+                PowerShell,
+                ClaudeCode,
                 Restart,
-                new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Spacing = 4,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Children = { _new, Separator(), _cut, _copy, _paste, _rename, _delete, Separator(), sort, view, _git },
-                },
+                Commands,
             },
         };
         UpdateRestart();
     }
+
+    /// <summary>The left part. Cut off where there is no space for it.</summary>
+    internal StackPanel Commands { get; }
 
     internal Button Branch { get; }
 
@@ -102,6 +120,11 @@ public sealed class FileCommandBar : Border
 
     /// <summary>Hidden unless VS Code is installed.</summary>
     internal Button Editor { get; }
+
+    internal Button PowerShell { get; }
+
+    /// <summary>Hidden unless Claude Code is installed.</summary>
+    internal Button ClaudeCode { get; }
 
     internal Button Settings { get; }
 
@@ -131,11 +154,14 @@ public sealed class FileCommandBar : Border
 
     private void UpdateTexts()
     {
-        var width = Bounds.Width - 40 - (Restart.IsVisible ? 44 : 0);
+        var width = Bounds.Width - 76 - (ClaudeCode.IsVisible ? 40 : 0) - (Restart.IsVisible ? 44 : 0);
         foreach (var text in _gitTexts)
             text.IsVisible = width >= 1000;
         foreach (var text in _otherTexts)
-            text.IsVisible = !HasGit || width >= 800;
+            text.IsVisible = width >= (HasGit ? 800 : 580);
+
+        // These have shortcuts and are in the menu of the files as well.
+        _edit.IsVisible = width >= (HasGit ? 690 : 425);
         TextOf(Restart).IsVisible = width >= (HasGit ? 1130 : 700);
         _branchName.MaxWidth = width >= 1000 ? 180 : 110;
     }
@@ -210,27 +236,39 @@ public sealed class FileCommandBar : Border
     public void Update(TabViewModel tab, FileCommands files)
     {
         UpdateGit();
-        UpdateEditor(tab);
+        UpdatePrograms(tab);
         _new.IsEnabled = _paste.IsEnabled = files.CanPaste;
         _copy.IsEnabled = tab.Selection.Count > 0;
         _cut.IsEnabled = _rename.IsEnabled = _delete.IsEnabled = files.CanChangeSelected;
     }
 
-    private void UpdateEditor(TabViewModel tab)
+    private void UpdatePrograms(TabViewModel tab)
     {
-        var program = _services.Editor.Program;
-        if (program is not null && !Equals(Editor.Tag, program))
+        var (editor, console) = (_services.Programs.Editor, _services.Programs.Console);
+        var isFolder = tab.Location is FolderLocation;
+        ShowProgram(Editor, editor, "\uE943", isFolder);
+        PowerShell.IsEnabled = isFolder && console is not null;
+        var isShown = ClaudeCode.IsVisible;
+        ShowProgram(ClaudeCode, console?.ClaudeCode, "\uE99A", isFolder);
+        if (ClaudeCode.IsVisible != isShown)
+            UpdateTexts();
+    }
+
+    /// <summary>Gives a button the icon of its program, and hides it if there is none.</summary>
+    private void ShowProgram(Button button, string? program, string fallback, bool isEnabled)
+    {
+        if (program is not null && !Equals(button.Tag, program))
         {
-            Editor.Tag = program;
+            button.Tag = program;
             var item = new FolderItem(Path.GetFileName(program), program, FileAttributes.Normal, 0, default);
-            Editor.Content = new ItemIcon(_services.Images, item) { Fallback = "\uE943" };
+            button.Content = item.Extension == ".exe" ? new ItemIcon(_services.Images, item) { Fallback = fallback } : Ui.Glyph(fallback);
         }
 
-        Editor.IsVisible = program is not null;
-        Editor.IsEnabled = tab.Location is FolderLocation;
+        button.IsVisible = program is not null;
+        button.IsEnabled = isEnabled;
 
         // The style for disabled buttons only reaches text.
-        Editor.Opacity = Editor.IsEnabled ? 1 : 0.4;
+        button.Opacity = isEnabled ? 1 : 0.4;
     }
 
     private static Border Separator() =>

@@ -185,6 +185,28 @@ public sealed class PictureTests
         Palette.Current.Apply(new PlatformColorValues());
     }
 
+    [AvaloniaTheory]
+    [InlineData("light", 1100)]
+    [InlineData("dark", 1100)]
+    [InlineData("contrast", 1100)]
+    [InlineData("light", 480)]
+    public async Task Script(string theme, double width)
+    {
+        using var shell = new TestShell();
+        shell.EditorProgram = Path.Combine(Environment.SystemDirectory, "notepad.exe");
+        var claude = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @".local\bin\claude.exe");
+        shell.Programs = new("powershell.exe", File.Exists(claude) ? claude : @"C:\npm\claude.cmd");
+        shell.Temp.File("build.ps1", "param([string]$Name = 'fex')\n\n# Builds it\nWrite-Host \"Building $Name\"\nexit 0\n");
+        shell.Services.Settings.Update(s => s with { ShowPreviewPane = true, PreviewPaneWidth = width > 500 ? 420 : 160 });
+        Palette.Current.Apply(Theme(theme));
+        var window = await shell.Open();
+        window.Width = width;
+        window.Click("build.ps1");
+        await TestShell.WaitFor(() => window.Preview.CanRun);
+        await Save(window, $"script-{theme}-{width}");
+        Palette.Current.Apply(new PlatformColorValues());
+    }
+
     private static async Task Save(ExplorerWindow window, string name)
     {
         // Icons arrive in the background.

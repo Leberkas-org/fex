@@ -26,7 +26,8 @@ public sealed record ShellServices(
     IFileTypeNames TypeNames,
     IExternalEditor Editor,
     IComparer<string> NameComparer,
-    IExplorerKey? ExplorerKey)
+    IExplorerKey? ExplorerKey,
+    ITerminal Terminal)
 {
     public static ShellServices ForWindows(bool isInstalled)
     {
@@ -34,7 +35,7 @@ public sealed record ShellServices(
         var transfer = new FileTransfer();
         return new ShellServices(
             new ShellImages(), menu, menu, transfer, transfer, new FileOperationRunner(), new ShellTypeNames(), new VsCode(), new ExplorerNameComparer(),
-            isInstalled ? new ExplorerKey() : null);
+            isInstalled ? new ExplorerKey() : null, new Terminal());
     }
 }
 
@@ -73,7 +74,7 @@ public sealed class AppServices : IDisposable
         _tabs = new TabService(_system, new TabServices(
             _reader, _arranger, _threads, drives, settings, location => settings.ViewOf(location).Sort));
         Operations = new TrackedFileOperations(new FileOperations(_system, shell.Operations), Work);
-        Editor = new EditorSearch(shell.Editor, post);
+        Programs = new ProgramSearch(shell.Editor, shell.Terminal, post);
         Images = new ImageCache(shell.Images, post);
         PreviewPlugins.Add(new TextPreviewPlugin());
         PreviewPlugins.Add(new ImagePreviewPlugin());
@@ -105,7 +106,7 @@ public sealed class AppServices : IDisposable
 
     public Updates Updates { get; }
 
-    public EditorSearch Editor { get; }
+    public ProgramSearch Programs { get; }
 
     public ImageCache Images { get; }
 

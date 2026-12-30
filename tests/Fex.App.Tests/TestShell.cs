@@ -19,7 +19,7 @@ namespace Fex.App.Tests;
 /// reach the user: no menus, no started programs, and a clipboard of its own.
 /// </summary>
 public sealed class TestShell : IDisposable, IShellLauncher, IShellMenu, IFileClipboard, IFileDragSource, IFileOperationRunner,
-    IExternalEditor, IExplorerKey
+    IExternalEditor, IExplorerKey, ITerminal
 {
     private readonly TempFolder _settingsFolder = new();
     private readonly TestAreaGuard _runner;
@@ -36,7 +36,7 @@ public sealed class TestShell : IDisposable, IShellLauncher, IShellMenu, IFileCl
 
     private AppServices Start() => new(
         new ShellServices(new ShellImages(), this, this, this, this, this, new ShellTypeNames(), this, new ExplorerNameComparer(),
-            IsInstalled ? this : null),
+            IsInstalled ? this : null, this),
         new SettingsStore(_settingsFolder.Path, () => [Temp.Path]), _settingsFolder.Path, Defaults,
         action => Dispatcher.UIThread.Post(action), reader => Reader = new GatedReader(reader), _git.Environment, Web, Updater, Clock);
 
@@ -83,6 +83,33 @@ public sealed class TestShell : IDisposable, IShellLauncher, IShellMenu, IFileCl
         if (KeyError is null)
             KeyState = new(isOn ? ExplorerKeyOwner.App : ExplorerKeyOwner.Windows);
         return KeyError;
+    }
+
+    /// <summary>What is installed.</summary>
+    public volatile ConsolePrograms Programs = new("powershell.exe");
+
+    /// <summary>Paths of files with the mark of Windows.</summary>
+    public HashSet<string> Downloaded { get; } = [];
+
+    public string? TerminalError { get; set; }
+
+    /// <summary>What was started, with its folder or script.</summary>
+    public List<(string What, string Path)> Started { get; } = [];
+
+    ConsolePrograms ITerminal.Find() => Programs;
+
+    Task<string?> ITerminal.OpenPowerShell(ConsolePrograms programs, string folder) => StartIn("PowerShell", folder);
+
+    Task<string?> ITerminal.StartClaudeCode(ConsolePrograms programs, string folder) => StartIn("Claude Code", folder);
+
+    Task<string?> ITerminal.Run(ConsolePrograms programs, string script) => StartIn(programs.RunnerOf(script)!, script);
+
+    Task<bool> ITerminal.IsDownloaded(string path) => Task.FromResult(Downloaded.Contains(path));
+
+    private Task<string?> StartIn(string what, string path)
+    {
+        Started.Add((what, path));
+        return Task.FromResult(TerminalError);
     }
 
     public AppServices Services { get; private set; }

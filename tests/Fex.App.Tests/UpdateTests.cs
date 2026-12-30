@@ -333,10 +333,10 @@ public sealed class RestartButtonTests : UpdateTestBase
 
     [AvaloniaTheory]
     [InlineData(480, false, false)]
-    [InlineData(800, false, true)]
+    [InlineData(840, false, true)]
     [InlineData(850, true, false)]
     [InlineData(1050, true, false)]
-    [InlineData(1240, true, true)]
+    [InlineData(1260, true, true)]
     public async Task Fits_into_the_window(double width, bool inRepository, bool hasText)
     {
         Shell.EditorProgram = Path.Combine(Environment.SystemDirectory, "notepad.exe");

@@ -16,6 +16,7 @@ namespace Fex.App.Windows;
 public sealed class FileCommands(AppServices services, ExplorerWindow window, FileListView list)
 {
     private int _menuRequests;
+    private bool _isStartingScript;
 
     private TabViewModel? Tab => window.Tabs.Active;
 
@@ -54,10 +55,52 @@ public sealed class FileCommands(AppServices services, ExplorerWindow window, Fi
     /// <summary>Opens the shown folder, whatever is selected in it.</summary>
     public async Task OpenInEditor()
     {
-        if (Tab is not { } tab || Folder is not { } folder || services.Editor.Program is not { } program)
+        if (Tab is not { } tab || Folder is not { } folder || services.Programs.Editor is not { } program)
             return;
         if (await services.Shell.Editor.Open(program, folder.Path) is { } error)
             tab.ShowError($"'{folder.DisplayName}' could not be opened in VS Code. {error}");
+    }
+
+    /// <summary>Opens the shown folder, whatever is selected in it.</summary>
+    public async Task OpenPowerShell()
+    {
+        if (Tab is not { } tab || Folder is not { } folder || services.Programs.Console is not { } programs)
+            return;
+        if (await services.Shell.Terminal.OpenPowerShell(programs, folder.Path) is { } error)
+            tab.ShowError($"'{folder.DisplayName}' could not be opened in PowerShell. {error}");
+    }
+
+    public async Task StartClaudeCode()
+    {
+        if (Tab is not { } tab || Folder is not { } folder || services.Programs.Console is not { ClaudeCode: not null } programs)
+            return;
+        if (await services.Shell.Terminal.StartClaudeCode(programs, folder.Path) is { } error)
+            tab.ShowError($"Claude Code could not be started in '{folder.DisplayName}'. {error}");
+    }
+
+    /// <param name="path">The script the user sees, which may no longer be the selected file.</param>
+    public async Task RunScript(string path)
+    {
+        // Both clicks of a double-click count as clicks on the button.
+        if (Tab is not { } tab || services.Programs.Console is not { } programs || _isStartingScript)
+            return;
+        _isStartingScript = true;
+        try
+        {
+            var name = Path.GetFileName(path);
+            if (await services.Shell.Terminal.IsDownloaded(path)
+                && await window.AskForChoice(
+                    $"Run {name}?", ["Windows has marked this script as downloaded from the internet. Only run it if you trust where it comes from.", path],
+                    ["Don't run", "Run it"]) != 1)
+                return;
+            if (await services.Shell.Terminal.Run(programs, path) is { } error)
+                tab.ShowError($"'{name}' could not be run. {error}");
+            await Task.Delay(500);
+        }
+        finally
+        {
+            _isStartingScript = false;
+        }
     }
 
     public void Rename()

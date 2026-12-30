@@ -210,7 +210,7 @@ public sealed class EditorTests : IDisposable
         Assert.False(window.CommandBar.Editor.IsVisible);
 
         // One that is still running is not started again.
-        _shell.Services.Editor.Start();
+        _shell.Services.Programs.Start();
         await Task.Delay(50);
         Assert.Equal(1, _shell.EditorSearches);
         gate.Set();
