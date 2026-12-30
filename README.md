@@ -49,6 +49,7 @@ installs fex for your user account, without administrator rights.
 
 - You need Windows 11 on an x64 computer. The git features need [git](https://git-scm.com).
 - The setup program is not signed yet, so Windows may warn you. Choose *More info*, then *Run anyway*.
+- To open a folder from a terminal, type `fex .` or `fex <folder>`.
 - fex updates itself. When a new version is ready, *Restart to update* appears above your files; otherwise it is installed when
   you close fex.
 

@@ -36,6 +36,11 @@ Every release SHALL contain a setup program that installs the app for the curren
 - **WHEN** a user without administrator rights runs the setup program
 - **THEN** the app is installed, has an entry in the Start menu and can be uninstalled in the Windows settings
 
+#### Scenario: Command in terminals
+- **WHEN** the app was installed and the user types "fex" in a terminal opened afterwards
+- **THEN** the app starts
+- **AND** after uninstalling, the search path of the user is as it was
+
 #### Scenario: Version of the installed app
 - **WHEN** the app was installed from a release
 - **THEN** Windows shows the version of that release for it

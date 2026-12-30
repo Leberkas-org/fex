@@ -95,6 +95,12 @@ internal static partial class Native
     [LibraryImport("shell32", StringMarshalling = StringMarshalling.Utf16)]
     private static partial int SHCreateItemFromParsingName(string path, nint bindContext, in Guid iid, out IShellItem item);
 
+    public const nint AllWindows = 0xFFFF;
+    public const uint SettingChange = 0x001A, AbortIfHung = 0x0002;
+
+    [LibraryImport("user32", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial nint SendMessageTimeoutW(nint window, uint message, nint wParam, string lParam, uint flags, uint milliseconds, out nint result);
+
     [LibraryImport("ole32")] public static partial int OleInitialize(nint reserved);
     [LibraryImport("ole32")] public static partial void OleUninitialize();
     [LibraryImport("ole32")] public static partial int CoCreateInstance(in Guid clsid, nint outer, uint context, in Guid iid, out nint result);

@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using Fex.App.Startup;
 using Fex.App.Updates;
 using Fex.Windows.JumpList;
+using Fex.Windows.Startup;
 using Velopack;
 using Velopack.Locators;
 
@@ -23,7 +24,9 @@ internal static class Program
         // Without the setting, a second start would install an update underneath the open windows.
         VelopackApp.Build()
             .SetAutoApplyOnStartup(false)
+            .OnAfterInstallFastCallback(_ => SetupSteps.Run(() => new CommandPath().Add()))
             .OnBeforeUninstallFastCallback(_ => SetupSteps.Run(
+                () => new CommandPath().Remove(),
                 () => new TaskbarJumpList(VelopackLocator.Current.AppUserModelId).Delete()))
             .Run();
 

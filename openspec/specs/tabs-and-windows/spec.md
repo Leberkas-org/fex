@@ -93,6 +93,10 @@ The system SHALL run once per user session and hand later launches to the runnin
 - **WHEN** the app is started with a folder path as argument
 - **THEN** a window showing that folder opens
 
+#### Scenario: Launch with a relative folder
+- **WHEN** the user types "fex ." in a terminal
+- **THEN** a window showing the current folder of the terminal opens, whether or not the app is already running
+
 ### Requirement: Closing during file operations
 The system SHALL let running file operations finish after their tab or window is closed.
 
