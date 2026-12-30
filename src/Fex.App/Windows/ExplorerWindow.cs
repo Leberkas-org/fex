@@ -16,6 +16,7 @@ using Fex.App.Navigation;
 using Fex.App.Previews;
 using Fex.App.Programs;
 using Fex.App.Settings;
+using Fex.App.StatusBar;
 using Fex.App.Tabs;
 using Fex.App.Updates;
 using Fex.Core.Files;
@@ -24,6 +25,7 @@ using Fex.Core.Navigation;
 using Fex.Core.Previews;
 using Fex.Core.Sessions;
 using Fex.Core.Settings;
+using Fex.Core.StatusBar;
 using Fex.Previews.BuiltIn;
 
 namespace Fex.App.Windows;
@@ -50,7 +52,8 @@ public sealed class ExplorerWindow : Window
     private readonly NavigationPane _navigation;
     private readonly FileCommandBar _commands;
     private readonly TextBox _filter;
-    private readonly TextBlock _status = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+    private readonly WindowStatusBar _statusBar;
+    private readonly Activities _activities;
     private readonly TextBlock _error = new() { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     private readonly Border _errorBar;
     private readonly ActivityBar _activity;
@@ -70,7 +73,7 @@ public sealed class ExplorerWindow : Window
     /// <param name="post">Runs an action on the UI thread.</param>
     public ExplorerWindow(
         FilesFeature files, NavigationFeature navigation, TabOpener opener, GitFeature git, PreviewService previews, ProgramsFeature programs,
-        SettingsFeature settingsFeature, AppUpdates updates, WindowManager windows, Action<Action> post)
+        SettingsFeature settingsFeature, StatusBarFeature status, AppUpdates updates, WindowManager windows, Action<Action> post)
     {
         _filesFeature = files;
         _programs = programs;
@@ -109,7 +112,9 @@ public sealed class ExplorerWindow : Window
         Git = new RepositoryCommands(git, _settings, programs.Launcher, this, Repository);
         _address.RepositoryEntered += address => _ = Git.Use(address);
         _commands = new FileCommandBar(this, _settings, files.Images, programs.Search, updates);
-        _activity = new ActivityBar(Repository, git.Clones);
+        _activities = new Activities(Repository, git.Clones);
+        _activity = new ActivityBar(_activities) { IsElsewhere = settings.StatusBar.TakesProgress };
+        _statusBar = new WindowStatusBar(this, _settings, _activities, new FreeSpace(status.ReadSpace, status.Time, post));
         Preview = new PreviewPane(previews, post, path => programs.Search.Console?.RunnerOf(path));
         Preview.LinkActivated += (document, address) => _ = FollowLink(document, address);
         Preview.RunRequested += path => _ = Files.RunScript(path);
@@ -178,7 +183,9 @@ public sealed class ExplorerWindow : Window
 
     internal TextBox FilterBox => _filter;
 
-    internal string? Status => _status.Text;
+    internal string? Status => _statusBar.PlainText;
+
+    internal WindowStatusBar StatusBar => _statusBar;
 
     internal string? ErrorText => _errorBar.IsVisible ? _error.Text : null;
 
@@ -340,16 +347,7 @@ public sealed class ExplorerWindow : Window
         Grid.SetColumn(_filter, 2);
         row.Children.AddRange([navigationButtons, _address, _filter]);
 
-        var statusBar = new Border
-        {
-            Height = 26,
-            Padding = new Thickness(14, 0),
-            BorderThickness = new Thickness(0, 1, 0, 0),
-            Child = _status,
-        }.Themed(BackgroundProperty, "Bar").Themed(BorderBrushProperty, "Line");
-        AutomationProperties.SetLiveSetting(_status, AutomationLiveSetting.Polite);
-
-        var main = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,*,Auto") };
+        var main = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,*") };
         Control[] rows =
         [
             new Border { Child = row }.Themed(BackgroundProperty, "Bar"),
@@ -357,7 +355,6 @@ public sealed class ExplorerWindow : Window
             _activity,
             _errorBar,
             _body,
-            statusBar,
         ];
         for (var i = 0; i < rows.Length; i++)
         {
@@ -366,21 +363,33 @@ public sealed class ExplorerWindow : Window
         }
 
         _content.Children.Add(main);
-        DockPanel.SetDock(_titleBar, Dock.Top);
-        return new DockPanel { Children = { _titleBar, _content } };
+        // The status bar comes last with the Tab key.
+        return new Grid
+        {
+            RowDefinitions = new RowDefinitions("Auto,*,Auto"), Children = { _titleBar, InRow(_content, 1), InRow(_statusBar, 2) },
+        };
+
+        static Control InRow(Control control, int row)
+        {
+            Grid.SetRow(control, row);
+            return control;
+        }
     }
 
     // Settings
 
     internal SettingsPage? SettingsPage { get; private set; }
 
-    /// <summary>The page takes the place of everything below the title bar, which stays as it is but hidden.</summary>
+    /// <summary>The page takes the place of everything between the title bar and the status bar, which stays as it is but hidden.</summary>
     private void OpenSettings()
     {
         if (SettingsPage is not null)
             return;
         SettingsPage = new SettingsPage(_settingsFeature, _post, CloseSettings);
         _content.Children[0].IsVisible = false;
+
+        // Its segments belong to the hidden files. It only shows what the options do.
+        _statusBar.IsEnabled = false;
         _content.Children.Add(SettingsPage);
         SettingsPage.Back.Focus();
     }
@@ -392,6 +401,7 @@ public sealed class ExplorerWindow : Window
         SettingsPage = null;
         _content.Children.Remove(page);
         _content.Children[0].IsVisible = true;
+        _statusBar.IsEnabled = true;
         FocusList();
     }
 
@@ -450,7 +460,11 @@ public sealed class ExplorerWindow : Window
         FocusList();
     }
 
-    private void OnItemsChanged(ItemsChange change) => UpdateSelection();
+    private void OnItemsChanged(ItemsChange change)
+    {
+        UpdateSelection();
+        _statusBar.OnFilesChanged();
+    }
 
     private void UpdateState()
     {
@@ -483,7 +497,6 @@ public sealed class ExplorerWindow : Window
         if (_shown is not { } tab)
             return;
         var selected = tab.Selection.Selected;
-        _status.Text = StatusText(tab.Items.Count, selected, tab.Pending);
         _commands.Update(tab, Files);
 
         // A hidden pane creates no previews and reads no history.
@@ -494,19 +507,7 @@ public sealed class ExplorerWindow : Window
         Preview.IsVisible = isShown && !isRepository;
         RepositoryPane.IsVisible = isRepository;
         Repository.SetVisible(isShown && file is null);
-    }
-
-    internal static string StatusText(int count, IReadOnlyList<FolderItem> selected, Location? pending)
-    {
-        var text = count == 1 ? "1 item" : $"{count:N0} items";
-        if (selected.Count > 0)
-        {
-            text += selected.Count == 1 ? "     1 item selected" : $"     {selected.Count:N0} items selected";
-            if (selected.All(i => !i.IsFolder))
-                text += $"  {ItemText.Size(selected.Sum(i => i.Size))}";
-        }
-
-        return pending is null ? text : $"Opening {pending.DisplayName}...     {text}";
+        _statusBar.Update();
     }
 
     private void UpdateView() => UpdateSelection();
@@ -520,6 +521,7 @@ public sealed class ExplorerWindow : Window
     private void OnSettingsChanged()
     {
         UpdatePreviewVisibility();
+        _activity.IsElsewhere = _settings.Current.StatusBar.TakesProgress;
         Repository.OnSettingsChanged();
         UpdateSelection();
         List.InvalidateVisual();
@@ -546,7 +548,15 @@ public sealed class ExplorerWindow : Window
             window.List.CutPaths = cut.ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
-    private void FocusList() => List.Focus();
+    internal void FocusList() => List.Focus();
+
+    /// <summary>The changes of the repository. The pane would show the preview of a single file instead.</summary>
+    internal void ShowChanges()
+    {
+        if (_shown?.Selection.Selected is [{ IsFolder: false }])
+            _shown.Selection.Clear();
+        _settings.Update(s => s with { ShowPreviewPane = true, RepositoryView = RepositoryView.Changes });
+    }
 
     private void OnRefreshClicked()
     {
@@ -629,7 +639,8 @@ public sealed class ExplorerWindow : Window
 
         // Keys for files, such as Delete, must not reach files while the user is somewhere else.
         var isElsewhere = focused is TextBox or SelectableTextBlock
-            || focused is Visual visual && (RepositoryPane.IsVisualAncestorOf(visual) || Preview.IsVisualAncestorOf(visual));
+            || focused is Visual visual && (RepositoryPane.IsVisualAncestorOf(visual) || Preview.IsVisualAncestorOf(visual)
+                || _statusBar.IsVisualAncestorOf(visual));
         var shortcut = Shortcuts.Find(e.Key, e.KeyModifiers, isElsewhere);
         if (shortcut is null)
             return;
@@ -963,6 +974,7 @@ public sealed class ExplorerWindow : Window
         if (change.Property != WindowStateProperty || _maximize is null)
             return;
         UpdatePlacement();
+        Repository.SetMinimized(WindowState == WindowState.Minimized);
         var isMaximized = WindowState == WindowState.Maximized;
         ((TextBlock)_maximize.Content!).Text = isMaximized ? "\uE923" : "\uE922";
         AutomationProperties.SetName(_maximize, isMaximized ? "Restore" : "Maximize");
@@ -1019,7 +1031,8 @@ public sealed class ExplorerWindow : Window
         _programs.Search.Changed -= UpdatePrograms;
         _updates.Changed -= _commands.UpdateRestart;
         Preview.Dispose();
-        _activity.Close();
+        _statusBar.Close();
+        _activities.Close();
         Repository.Dispose();
         foreach (var tab in Tabs.All.ToList())
         {

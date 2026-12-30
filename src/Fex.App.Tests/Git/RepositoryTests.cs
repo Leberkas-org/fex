@@ -13,6 +13,7 @@ using Fex.App.Windows;
 using Fex.Core.Git;
 using Fex.Core.Navigation;
 using Fex.Core.Settings;
+using Fex.Core.StatusBar;
 using Fex.Core.Tests.Git;
 using Location = Fex.Core.Navigation.Location;
 using static Fex.App.Tests.TestShell;
@@ -41,8 +42,8 @@ public abstract class RepositoryTestBase : IDisposable
         return window;
     }
 
-    protected static Task<bool> Until(ExplorerWindow window, Func<RepositoryState, bool> condition, string what) =>
-        WaitFor(() => window.Repository.State is { } s && condition(s), what).ContinueWith(_ => true, TaskScheduler.FromCurrentSynchronizationContext());
+    protected static Task Until(ExplorerWindow window, Func<RepositoryState, bool> condition, string what) =>
+        WaitFor(() => window.Repository.State is { } s && condition(s), what);
 
     protected static void Click(Button button)
     {
@@ -142,7 +143,8 @@ public sealed class RepositoryPaneTests : RepositoryTestBase
     [AvaloniaFact]
     public async Task Hidden_pane_reads_only_the_branch()
     {
-        Settings.Update(s => s with { ShowPreviewPane = false });
+        // The status bar would need the changes.
+        Settings.Update(s => s with { ShowPreviewPane = false, StatusBar = new() { ShowChanges = false } });
         Git.Init().Commit("a");
         var window = await OpenRepo();
         await Task.Delay(400);
@@ -229,6 +231,7 @@ public sealed class RepositoryPaneTests : RepositoryTestBase
         ClickOn(pane.HistoryButton);
         Assert.Equal(RepositoryView.History, window.Repository.View);
 
+        Settings.Update(s => s with { StatusBar = new() { BranchPlace = BranchPlace.Both } });
         ClickOn(window.CommandBar.Branch);
         Assert.NotNull(window.CommandBar.OpenMenu);
     }
@@ -674,6 +677,7 @@ public sealed class RepositoryCommandTests : RepositoryTestBase
         Git.Init().Commit("a");
         var port = ((System.Net.IPEndPoint)server.LocalEndpoint).Port;
         Git.Git(Git.Repo, "remote", "add", "origin", $"http://localhost:{port}/x");
+        Settings.Update(s => s with { StatusBar = new() { ShowProgress = false } });
         var window = await OpenRepo();
         var other = await OpenRepo();
 
@@ -760,6 +764,7 @@ public sealed class RepositoryCommandTests : RepositoryTestBase
         using var server = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
         server.Start();
         var target = Git.Folder("projects");
+        Settings.Update(s => s with { StatusBar = new() { ShowProgress = false } });
         var window = await Shell.Open(At(target));
         await PasteText(window, "just a note");
         await PasteText(window, $"http://localhost:{((System.Net.IPEndPoint)server.LocalEndpoint).Port}/fex.git");

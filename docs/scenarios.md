@@ -473,3 +473,41 @@ The tests start the real programs without a window, with a stand-in for Claude C
 | Downloaded script | Test: `Downloaded_script_needs_an_answer_every_time`, `Mark_of_a_downloaded_file` |  |
 | Script without the mark | Test: `Runs_what_is_shown_and_never_what_was_shown`, `Mark_of_a_downloaded_file` |  |
 | Policy forbids scripts | Test: `Execution_policy_is_left_alone` | On a computer with such a policy |
+
+## status-bar, and what changed with it
+
+App means the check `status-bar`. The colors, both styles and contrast themes are also in the pictures of `PictureTests.StatusBar`.
+
+| Scenario | Passed | Open |
+|---|---|---|
+| Repository with changes | Test: `Repository_at_a_glance`, `States_of_a_repository`; App |  |
+| Outside a repository | Test: `Repository_at_a_glance`; App |  |
+| Conflicts | Test: `States_of_a_repository`; App |  |
+| Git refuses the repository | Test: `Refused_repository_shows_the_message_on_a_click` |  |
+| Up to date | Test: `States_of_a_repository`; App |  |
+| New branch | Test: `Branch_without_an_upstream`; App |  |
+| Switch the branch | Test: `Branch_segment_opens_the_menu_and_follows_the_branch`; App |  |
+| No branch | Test: `Branch_segment_opens_the_menu_and_follows_the_branch`, `Words_instead_of_signs` |  |
+| Push | Test: `Ahead_and_behind_offers_the_remote_commands`, with Fetch |  |
+| Command not possible | Test: `Unfinished_merge_disables_pull_in_the_menu` |  |
+| Pane closed, file selected | Test: `Changes_are_shown_on_a_click`; App |  |
+| Select all | Test: `Left_segments_select` |  |
+| Slow pull | Test: `Percentage_comes_from_git` | Watch it with a large repository |
+| Progress unknown, short command | Test: `Running_command_replaces_ahead_and_behind_and_can_be_canceled` |  |
+| Clone outside a repository, several at once | Test: `Clone_outside_of_a_repository_and_a_fetch`; App |  |
+| After copying files | Test: `Free_space_follows_changed_files`, `Drive_is_read_once_in_five_seconds_and_after_the_last_change` |  |
+| No single drive | Test: `Only_places_with_a_drive_letter_have_free_space` |  |
+| Smallest window during a conflict, shortened name | Test: `What_matters_stays_in_the_smallest_window` |  |
+| Contrast theme | Test: `Contrast_theme_uses_boxes_in_both_styles` |  |
+| Keyboard only | Test: `One_tab_stop_with_arrow_keys` |  |
+| Screen reader | Test: `Names_are_words_and_only_the_selection_is_announced` | Listen to it with Narrator |
+| First start after the update | Test: `Earlier_settings_get_the_defaults` |  |
+| Turn off, turn on again | Test: `Powerline_off_changes_every_window`, `Every_option_of_the_page_works_and_keeps_its_value`; App |  |
+| Defaults | Test: `Everything_is_on_at_first` |  |
+| Subtle | Test: `Bar_stays_below_the_settings_page_without_clicks` |  |
+| Turn off the changes | Test: `Changes_are_only_read_while_someone_sees_them`, `Options_leave_segments_out` |  |
+| Turn off the progress | Test: `Running_command_is_shown_in_every_window_and_can_be_cancelled` |  |
+| Hint about large repositories | Test: `Every_option_of_the_page_works_and_keeps_its_value` |  |
+| Status bar below the page | Test: `Bar_stays_below_the_settings_page_without_clicks` |  |
+| Selection turned off | Test: `Left_segments_select` |  |
+| Branch in the command bar | Test: `Branch_and_remote_buttons_appear_where_the_user_wants`; App |  |

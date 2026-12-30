@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Fex.Core.Files;
 using Fex.Core.Sessions;
+using Fex.Core.StatusBar;
 
 namespace Fex.Core.Settings;
 
@@ -44,6 +45,7 @@ public sealed record AppSettings
     public bool ShowHiddenItems { get; init; }
     public bool ShowExtensions { get; init; } = true;
     public RepositoryView RepositoryView { get; init; }
+    public StatusBarOptions StatusBar { get; init; } = new();
 
     /// <summary>Whether pictures may be requested from Gravatar. Null until the user has decided.</summary>
     public bool? ProfilePictures { get; init; }

@@ -10,6 +10,7 @@ using Fex.Core.Git;
 using Fex.Core.Navigation;
 using Fex.Core.Programs;
 using Fex.Core.Settings;
+using Fex.Core.StatusBar;
 using Fex.Core.Tests;
 using Fex.Core.Tests.Git;
 using Fex.Windows.Files;
@@ -60,6 +61,7 @@ public sealed class TestShell : IDisposable, IShellLauncher, IShellMenu, IFileCl
             if (shell.Updater is not null)
                 services.AddSingleton(shell.Updater);
             services.AddSingleton<TimeProvider>(shell.Clock);
+            services.AddSingleton<ReadDriveSpace>(_ => root => shell.Space);
             services.AddSingleton(shell.Defaults);
             services.AddSingleton(_ => new SettingsStore(shell._settingsFolder.Path, () => [shell.Temp.Path]));
             services.AddSingleton<IFolderReader>(p => shell.Reader = new GatedReader(p.GetRequiredService<LocationReader>()));
@@ -98,6 +100,9 @@ public sealed class TestShell : IDisposable, IShellLauncher, IShellMenu, IFileCl
 
     /// <summary>The time for searching updates. It stands still.</summary>
     public ManualClock Clock { get; } = new();
+
+    /// <summary>What every drive has.</summary>
+    public volatile DriveSpace? Space = new(442L << 30, 1863L << 30);
 
     /// <summary>Counts after a restart.</summary>
     public bool IsInstalled { get; set; } = true;

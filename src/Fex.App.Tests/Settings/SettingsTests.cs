@@ -365,7 +365,8 @@ public sealed class SettingsTests : IDisposable
         var page = PageOf(window);
         await WaitFor(() => true);
 
-        Control[] expected = [page.ExplorerKey, page.Extensions, page.HiddenItems, page.PreviewPane, page.Pictures, page.RemoveHookButtons.Single()];
+        Control[] expected = [page.ExplorerKey, page.Extensions, page.HiddenItems, page.PreviewPane,
+            page.Powerline, .. page.PowerlineOptions, page.Pictures, page.RemoveHookButtons.Single()];
         foreach (var control in expected)
         {
             window.Press(Key.Tab);

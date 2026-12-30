@@ -29,7 +29,7 @@ public sealed class RepositoryModel(RepositoryService service, SettingsStore set
     private string? _root;
     private Location? _location;
     private int _search;
-    private bool _isVisible;
+    private bool _isVisible, _isMinimized;
     private TaskCompletionSource<RepositoryState?> _known = new();
 
     /// <summary>Null outside of repositories, without git, and until something is known.</summary>
@@ -132,12 +132,21 @@ public sealed class RepositoryModel(RepositoryService service, SettingsStore set
         Changed?.Invoke();
     }
 
-    /// <summary>Whether the pane with the repository can be seen. Otherwise only the branch is read.</summary>
+    /// <summary>Whether the pane with the repository can be seen. Otherwise the history is not read.</summary>
     public void SetVisible(bool isVisible)
     {
         if (_isVisible == isVisible)
             return;
         _isVisible = isVisible;
+        UpdateParts();
+    }
+
+    /// <summary>Nobody sees anything of a minimized window.</summary>
+    public void SetMinimized(bool isMinimized)
+    {
+        if (_isMinimized == isMinimized)
+            return;
+        _isMinimized = isMinimized;
         UpdateParts();
     }
 
@@ -159,10 +168,12 @@ public sealed class RepositoryModel(RepositoryService service, SettingsStore set
 
     private void UpdateParts()
     {
-        // The number of changes is always visible with the pane.
-        var parts = !_isVisible ? RepositoryParts.None
-            : View == RepositoryView.History ? RepositoryParts.History | RepositoryParts.Changes
-            : RepositoryParts.Changes;
+        // The number of changes is always visible with the pane, and the status bar can show it as well.
+        var parts = _isVisible || settings.Current.StatusBar.NeedsChanges ? RepositoryParts.Changes : RepositoryParts.None;
+        if (_isVisible && View == RepositoryView.History)
+            parts |= RepositoryParts.History;
+        if (_isMinimized)
+            parts = RepositoryParts.None;
         if (_session is null || (parts, _session) == (_parts, _partsOf))
             return;
         (_parts, _partsOf) = (parts, _session);

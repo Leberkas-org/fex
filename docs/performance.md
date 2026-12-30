@@ -39,6 +39,22 @@ took turns, two runs of 15 starts each. Medians in ms, with the range in bracket
 | From closing the last window to the end of the program, 5 times | 91 (83-103) | 84 (81-96) |
 | Size of `fex.exe` | 48.9 MB | 51.1 MB |
 
+## Status bar with segments
+
+Measured on 2026-12-30 with the checks `speed` and `git-speed`. With the default settings, fex now also reads the changes of a
+repository while the preview pane is closed. Medians, with the range in brackets.
+
+| Measure | Target | Result |
+|---|---|---|
+| Start until the window shows the folder and answers | 500 ms | 339 ms (315-422) |
+| Longest UI stall while loading 100,000 files | 50 ms | 10 ms (6-11) |
+| First commits of the repository with 150,000 commits | - | 404 ms (336-424) |
+| Longest UI stall while loading them | 50 ms | 4 ms (2-9) |
+| One read of the changes there, with 500 files | 2 s | 132 ms, once |
+| One read of the changes with 100,000 files in 400 folders | 2 s | 217 ms (207-236), 6 times |
+
+- The reads were timed with git alone and cached files. fex reads at most once a second, and only after files have changed.
+
 ## Right-click menu
 
 Measured with the check `menu-speed`, from the menu key until the menu is visible, in ms. The check looks about every 15 ms.

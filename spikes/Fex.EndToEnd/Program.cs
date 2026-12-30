@@ -43,6 +43,7 @@ try
         case "preview-keys": checks.PreviewKeys(); break;
         case "old-settings": checks.OldSettings(); break;
         case "git": checks.Repository(); break;
+        case "status-bar": checks.StatusBar(); break;
         case "git-speed": checks.RepositorySpeed(args[3]); break;
         default: throw new ArgumentException(args[2]);
     }
@@ -799,6 +800,95 @@ internal sealed class Checks(string exe, string root, string profile)
                 return false;
             }
         }, 3));
+    }
+
+    /// <summary>The segments follow a real repository through a conflict, a clone and the switch for Powerline.</summary>
+    public void StatusBar()
+    {
+        System.IO.File.WriteAllText(GitSettings, "[user]\nname = Sam Example\nemail = sam@example.com\n[init]\ndefaultBranch = main\n[pull]\nrebase = false\n");
+        var server = Path.Combine(root, "server");
+        Directory.CreateDirectory(server);
+        Git(server, "init", "-q");
+        CommitFile(server, "a.txt", "one");
+        Git(root, "clone", "-q", "server", "repository");
+        var repo = Path.Combine(root, "repository");
+
+        var app = Start(repo);
+        That("up to date", HasButton(app, "Branch main") && HasButton(app, "Up to date with the upstream"));
+        That("the free space is shown", Wait(() => Find(app, ControlType.Button, n => n.Contains(" free on ", StringComparison.Ordinal)) is not null));
+
+        File(@"repository\b.txt");
+        File(@"repository\c.txt");
+        That("changes are counted with a closed pane", HasButton(app, "2 changes"));
+        System.IO.File.Delete(Path.Combine(repo, "b.txt"));
+        System.IO.File.Delete(Path.Combine(repo, "c.txt"));
+        That("and disappear", Wait(() => Find(app, ControlType.Button, n => n == "2 changes") is null) && HasButton(app, "1 item"));
+
+        Git(repo, "switch", "-q", "-c", "feature/x");
+        That("another branch without an upstream", HasButton(app, "Branch feature/x") && HasButton(app, "The branch has no upstream"));
+        Git(repo, "switch", "-q", "main");
+        That("back again", HasButton(app, "Branch main") && HasButton(app, "Up to date with the upstream"));
+
+        CommitFile(server, "a.txt", "theirs");
+        CommitFile(repo, "a.txt", "ours");
+        That("one commit ahead", HasButton(app, "1 commit ahead"));
+        Wait(() => false, 1);
+        Click(app, "Pull");
+        That("the conflict", HasButton(app, "1 conflict") && HasButton(app, "Unfinished merge") && HasButton(app, "1 commit ahead, 1 commit behind"));
+        Click(app, "1 conflict");
+        That("a click shows the changes", Wait(() => Find(app, ControlType.Button, n => n.StartsWith("Abort", StringComparison.Ordinal)) is not null));
+        Click(app, "Abort");
+        var question = Wait(() => OwnWindows().FirstOrDefault(w => w.Handle != app && w.Title.Length > 0 && !w.Title.EndsWith(" - fex", StringComparison.Ordinal)))
+            ?? throw new InvalidOperationException("No question before aborting. There are: " + string.Join("; ", OwnWindows()));
+        Click(question.Handle, "Abort");
+        That("nothing of it is left after aborting", Wait(() => Find(app, ControlType.Button, n => n is "1 conflict" or "Unfinished merge") is null));
+
+        // A server that never answers, so that the clone runs until it is canceled.
+        using var silent = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        silent.Start();
+        var projects = Directory.CreateDirectory(Path.Combine(root, "projects")).FullName;
+        GoTo(app, projects);
+        Shows(app, "projects");
+        That("no git outside of a repository", Wait(() => Find(app, ControlType.Button, n => n.StartsWith("Branch ", StringComparison.Ordinal)) is null));
+        GoTo(app, $"http://localhost:{((System.Net.IPEndPoint)silent.LocalEndpoint).Port}/big.git");
+        That("the clone is shown", HasButton(app, "Cloning big..."));
+        Click(app, "Cloning big");
+        AutomationElement? cancel = null;
+        That("a click lists it", Wait(() => (cancel = OwnWindows().Select(w => Find(w.Handle, ControlType.Button, n => n.StartsWith("Cancel Cloning big", StringComparison.Ordinal)))
+            .FirstOrDefault(b => b is not null)) is not null));
+        ((InvokePattern)cancel!.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+
+        // The list is a window of its own. Windows reports an error if it goes away during a search.
+        Wait(() => OwnWindows().Count == 1);
+        Thread.Sleep(200);
+        That("and it can be canceled", Wait(() => Find(app, ControlType.Button, n => n == "Cloning big...") is null)
+            && Directory.GetFileSystemEntries(projects).Length == 0);
+
+        GoTo(app, repo);
+        Shows(app, "repository");
+        HasButton(app, "1 commit ahead, 1 commit behind");
+        Powerline();
+        That("without Powerline, the branch is in the command bar", HasButton(app, "Branch main, 1 ahead, 1 behind"));
+        That("and there are no segments", Find(app, ControlType.Button, n => n.Contains(" free on ", StringComparison.Ordinal) || n == "1 item") is null
+            && Wait(() => Find(app, ControlType.Text, n => n == "1 item") is not null));
+        Powerline();
+        That("and back", HasButton(app, "Branch main") && HasButton(app, "1 commit ahead, 1 commit behind") && HasButton(app, "1 item"));
+        That("no console window appeared", !Win.Windows().Any(w => w.Class.Contains("Console", StringComparison.OrdinalIgnoreCase)));
+
+        void CommitFile(string folder, string name, string text)
+        {
+            System.IO.File.WriteAllText(Path.Combine(folder, name), text);
+            Git(folder, "add", "-A");
+            Git(folder, "commit", "-q", "-m", text);
+        }
+
+        void Powerline()
+        {
+            Win.Press(app, 0x7B);
+            var option = Wait(() => Find(app, ControlType.Button, n => n == "Powerline")) ?? throw new InvalidOperationException("No option for Powerline.");
+            ((TogglePattern)option.GetCurrentPattern(TogglePattern.Pattern)).Toggle();
+            Win.Press(app, 0x7B);
+        }
     }
 
     /// <summary>A settings file of an earlier version, without the entries that came later.</summary>

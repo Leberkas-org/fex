@@ -4,6 +4,7 @@ using Fex.App.Navigation;
 using Fex.App.Previews;
 using Fex.App.Programs;
 using Fex.App.Settings;
+using Fex.App.StatusBar;
 using Fex.App.Tabs;
 using Fex.App.Updates;
 using Fex.App.Windows;
@@ -52,6 +53,7 @@ public sealed class AppHost
         new TabsSetup(),
         new GitSetup(),
         new PreviewsSetup(),
+        new StatusBarSetup(),
         new ProgramsSetup(),
         new UpdatesSetup(updater),
         new WindowsSetup(),

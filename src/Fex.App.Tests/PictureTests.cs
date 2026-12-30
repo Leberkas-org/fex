@@ -1,11 +1,15 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Platform;
 using Fex.App.Appearance;
+using Fex.App.StatusBar;
 using Fex.App.Windows;
-using Fex.Core.Navigation;
+using Fex.Core.Git;
 using Fex.Core.Settings;
+using Fex.Core.StatusBar;
+using Location = Fex.Core.Navigation.Location;
 
 namespace Fex.App.Tests;
 
@@ -87,6 +91,50 @@ public sealed class PictureTests
         window.UpdateLayout();
         window.Drag(view.TranslatePoint(view.PointAt(100), window)!.Value, view.TranslatePoint(view.PointAt(230), window)!.Value);
         await Save(window, "code-" + theme);
+        Palette.Current.Apply(new PlatformColorValues());
+    }
+
+    [AvaloniaTheory]
+    [InlineData("light", 1)]
+    [InlineData("dark", 1)]
+    [InlineData("contrast", 1)]
+    [InlineData("light", 1.5)]
+    [InlineData("dark", 1.5)]
+    [InlineData("contrast", 1.5)]
+    public async Task StatusBar(string theme, double scaling)
+    {
+        using var shell = new TestShell();
+        Palette.Current.Apply(Theme(theme));
+        var window = await shell.Open();
+        var head = new GitHead("feature/cart", "f9951e4aaaa", "refs/remotes/origin/feature/cart", Ahead: 2, Behind: 1);
+        var changes = Enumerable.Range(0, 4).Select(i => new GitChange($"{i}", i < 2 ? GitChangeKind.Conflict : GitChangeKind.Changed)).ToList();
+        var cart = new RepositoryState(@"F:\webshop") { Head = head, Remotes = ["origin"], Changes = changes };
+        var state = new StatusBarState(7, 0, null, null, cart, [], "412 GB", "1.81 TB", "F:");
+        StatusBarState[] states =
+        [
+            state with { Repository = null },
+            state with { Selected = 3, SelectedSize = "48.2 KB", Repository = cart with { Changes = [.. changes.Skip(2)] } },
+            state with { Repository = cart with { Operation = GitOperation.Merge } },
+            state with { Activities = [new Activity("Pulling", "Receiving objects:  55% (11/20)", null)] },
+            state with { Activities = [new Activity("Fetching", "", null)] },
+            state with { Repository = cart with { Head = new GitHead(null, "f9951e4aaaa"), Changes = [] } },
+            state with { Repository = cart with { Head = head with { Ahead = 0, Behind = 0 }, Changes = [] } },
+        ];
+        var rows = new StackPanel { Spacing = 8, Width = 900 };
+        foreach (var look in theme == "contrast" ? new[] { SegmentLook.Boxes } : [SegmentLook.Arrows, SegmentLook.Plain])
+        {
+            foreach (var shown in states)
+            {
+                var panel = new SegmentPanel();
+                foreach (var segment in Segments.Of(shown, new StatusBarOptions()))
+                    (panel[segment.Kind].Look, panel[segment.Kind].Segment) = (look, segment);
+                rows.Children.Add(new Border { Height = SegmentButton.BarHeight, Child = panel }.Themed(Border.BackgroundProperty, "Bar"));
+            }
+        }
+
+        window.Content = rows;
+        window.SetRenderScaling(scaling);
+        await Save(window, $"status-bar-{theme}-{scaling * 100}");
         Palette.Current.Apply(new PlatformColorValues());
     }
 

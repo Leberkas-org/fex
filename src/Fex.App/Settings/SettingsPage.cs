@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Fex.App.Appearance;
 using Fex.Core.Settings;
+using Fex.Core.StatusBar;
 
 namespace Fex.App.Settings;
 
@@ -47,6 +48,17 @@ internal sealed class SettingsPage : Border
         var picturesNote = Note("Shows pictures of commit authors. fex sends a hash of each shown author's email address to gravatar.com.");
         AutomationProperties.SetHelpText(Pictures, picturesNote.Text!);
 
+        Powerline = StatusBarSwitch("Powerline", (o, isOn) => o with { IsPowerline = isOn });
+        BarStyle = Choice("Style", ["Colorful", "Subtle"], i => UpdateStatusBar(o => o with { Style = (StatusBarStyle)i }));
+        BranchPlaces = Choice("Show the branch in", ["Status bar", "Command bar", "Both"], i => UpdateStatusBar(o => o with { BranchPlace = (BranchPlace)i }));
+        RemoteButtons = StatusBarSwitch("Fetch, Pull and Push in the command bar", (o, isOn) => o with { HasRemoteButtons = isOn });
+        ShowSelection = StatusBarSwitch("Selection", (o, isOn) => o with { ShowSelection = isOn });
+        ShowSync = StatusBarSwitch("Ahead and behind", (o, isOn) => o with { ShowSync = isOn });
+        ShowChanges = StatusBarSwitch("Changes and conflicts", (o, isOn) => o with { ShowChanges = isOn });
+        ShowOperation = StatusBarSwitch("Unfinished merge or rebase", (o, isOn) => o with { ShowOperation = isOn });
+        ShowProgress = StatusBarSwitch("Progress of git commands", (o, isOn) => o with { ShowProgress = isOn });
+        ShowFreeSpace = StatusBarSwitch("Free space", (o, isOn) => o with { ShowFreeSpace = isOn });
+
         var options = new StackPanel
         {
             MaxWidth = 640,
@@ -57,6 +69,15 @@ internal sealed class SettingsPage : Border
                 Option(ExplorerKey, _explorerKeyNote, _explorerKeyError),
                 Heading("Files"),
                 Option(Extensions), Option(HiddenItems), Option(PreviewPane),
+                Heading("Status bar"),
+                Described(Powerline, "Shows the folder and its repository as segments. Off, the status bar is plain text and git stays in the command bar."),
+                Option(BarStyle), Option(BranchPlaces), Option(RemoteButtons),
+                Described(ShowSelection, "Number and size of the selected files."),
+                Described(ShowSync, "Commits to push and to pull. A click offers Fetch, Pull and Push."),
+                Described(ShowChanges, "fex then checks for changes in the background. This can be slow in very large repositories."),
+                Option(ShowOperation),
+                Described(ShowProgress, "Fills a segment instead of moving the files down."),
+                Described(ShowFreeSpace, "Of the drive that holds the folder."),
                 Heading("Git"),
                 Option(Pictures, picturesNote),
                 Card(new StackPanel { Spacing = 8, Children = { Text("Repositories whose hooks always run"), _hooks } }),
@@ -89,6 +110,30 @@ internal sealed class SettingsPage : Border
 
     internal ToggleSwitch Pictures { get; }
 
+    internal ToggleSwitch Powerline { get; }
+
+    internal ComboBox BarStyle { get; }
+
+    internal ComboBox BranchPlaces { get; }
+
+    internal ToggleSwitch RemoteButtons { get; }
+
+    internal ToggleSwitch ShowSelection { get; }
+
+    internal ToggleSwitch ShowSync { get; }
+
+    internal ToggleSwitch ShowChanges { get; }
+
+    internal ToggleSwitch ShowOperation { get; }
+
+    internal ToggleSwitch ShowProgress { get; }
+
+    internal ToggleSwitch ShowFreeSpace { get; }
+
+    /// <summary>What only counts with Powerline.</summary>
+    internal IReadOnlyList<Control> PowerlineOptions =>
+        [BarStyle, BranchPlaces, RemoteButtons, ShowSelection, ShowSync, ShowChanges, ShowOperation, ShowProgress, ShowFreeSpace];
+
     internal string? ExplorerKeyNote => _explorerKeyNote.Text;
 
     internal string? ExplorerKeyError => _explorerKeyError.IsVisible ? _explorerKeyError.Text : null;
@@ -106,6 +151,19 @@ internal sealed class SettingsPage : Border
 
         // Not decided yet looks like off, but stays undecided until the user changes it.
         Pictures.IsChecked = settings.ProfilePictures == true;
+        var bar = settings.StatusBar;
+        Powerline.IsChecked = bar.IsPowerline;
+        BarStyle.SelectedIndex = (int)bar.Style;
+        BranchPlaces.SelectedIndex = (int)bar.BranchPlace;
+        RemoteButtons.IsChecked = bar.HasRemoteButtons;
+        ShowSelection.IsChecked = bar.ShowSelection;
+        ShowSync.IsChecked = bar.ShowSync;
+        ShowChanges.IsChecked = bar.ShowChanges;
+        ShowOperation.IsChecked = bar.ShowOperation;
+        ShowProgress.IsChecked = bar.ShowProgress;
+        ShowFreeSpace.IsChecked = bar.ShowFreeSpace;
+        foreach (var option in PowerlineOptions)
+            option.IsEnabled = bar.IsPowerline;
         _isUpdating = false;
         ShowHooks(settings.HookRepositories);
     }
@@ -198,7 +256,31 @@ internal sealed class SettingsPage : Border
         return control;
     }
 
-    private static Border Option(ToggleSwitch control, params Control[] notes)
+    private void UpdateStatusBar(Func<StatusBarOptions, StatusBarOptions> change) => _settings.Update(s => s with { StatusBar = change(s.StatusBar) });
+
+    private ToggleSwitch StatusBarSwitch(string name, Func<StatusBarOptions, bool, StatusBarOptions> change) =>
+        Switch(name, isOn => UpdateStatusBar(o => change(o, isOn)));
+
+    private ComboBox Choice(string name, IReadOnlyList<string> texts, Action<int> changed)
+    {
+        var control = new ComboBox { ItemsSource = texts, MinWidth = 140, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(control, name);
+        control.SelectionChanged += (_, _) =>
+        {
+            if (!_isUpdating && control.SelectedIndex >= 0)
+                changed(control.SelectedIndex);
+        };
+        return control;
+    }
+
+    /// <summary>The note is read together with the name.</summary>
+    private static Border Described(Control control, string note)
+    {
+        AutomationProperties.SetHelpText(control, note);
+        return Option(control, Note(note));
+    }
+
+    private static Border Option(Control control, params Control[] notes)
     {
         var texts = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center, Children = { Text(AutomationProperties.GetName(control)!) } };
         texts.Children.AddRange(notes);

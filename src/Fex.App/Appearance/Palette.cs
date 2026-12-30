@@ -4,6 +4,7 @@ using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Avalonia.Platform;
 using Avalonia.Styling;
+using Fex.Core.StatusBar;
 using Fex.Previews;
 
 namespace Fex.App.Appearance;
@@ -50,6 +51,42 @@ public sealed partial class Palette
 
     /// <summary>Lines of a commit graph. They repeat if there are more lanes.</summary>
     public IReadOnlyList<IBrush> Lanes { get; private set; } = [Brushes.Blue];
+
+    /// <param name="Text">On <paramref name="Background"/>.</param>
+    /// <param name="Subtle">Text on <see cref="Bar"/>.</param>
+    public sealed record SegmentBrushes(IBrush Background, IBrush Text, IBrush Subtle);
+
+    private SegmentBrushes _calm = null!, _selection = null!, _branch = null!, _sync = null!, _running = null!, _changes = null!, _operation = null!, _conflicts = null!;
+
+    /// <summary>The part of a progress that is done. The text on it is that of the segment.</summary>
+    public IBrush SegmentProgress { get; private set; } = Brushes.Teal;
+
+    /// <summary>In the status bar, teal is git, cream are changes, orange is unfinished and red needs the user.</summary>
+    public SegmentBrushes Segment(SegmentKind kind) => kind switch
+    {
+        SegmentKind.Selection => _selection,
+        SegmentKind.Conflicts => _conflicts,
+        SegmentKind.Operation => _operation,
+        SegmentKind.Changes => _changes,
+        SegmentKind.Progress => _running,
+        SegmentKind.Sync => _sync,
+        SegmentKind.Branch => _branch,
+        _ => _calm,
+    };
+
+    private void SetSegments(uint calm, uint selection, uint selectionText, uint changes, uint changesText, uint git, uint orange)
+    {
+        var (teal, warm) = (Brush(git), Brush(orange));
+        _calm = new(Brush(calm), Text, Text);
+        _selection = new(Brush(selection), Brush(selectionText), Text);
+        _branch = new(Brush(0xFF0D5C52), Brushes.White, teal);
+        _sync = new(Brush(0xFF137A6B), Brushes.White, teal);
+        _running = new(Brush(0xFF0A4A42), Brushes.White, teal);
+        SegmentProgress = Brush(0xFF137A6B);
+        _changes = new(Brush(changes), Brush(changesText), warm);
+        _operation = new(Brush(0xFFFF6B3B), Brush(0xFF2B0D00), warm);
+        _conflicts = new(Brush(0xFFC42B1C), Brushes.White, Error);
+    }
 
     /// <summary>For source code, in the order of <see cref="CodeStyle"/>.</summary>
     private IReadOnlyList<IBrush> _code = [];
@@ -113,6 +150,7 @@ public sealed partial class Palette
             Brush(0xFF0000E0), Brush(0xFFA31515), Brush(0xFF9A4800), Brush(0xFF287A28),
             Brush(0xFF1B6B85), Brush(0xFF74531F), Brush(0xFF800000), Brush(0xFF0451A5),
         ];
+        SetSegments(0xFFDDE1E7, 0xFFC6DCF0, 0xFF10304D, 0xFFFFDFBD, 0xFF4A2300, git: 0xFF0D6B5E, orange: 0xFFA83C10);
         AccentText = TextOn(accent);
     }
 
@@ -139,6 +177,7 @@ public sealed partial class Palette
             Brush(0xFF6CB0EA), Brush(0xFFDE9F85), Brush(0xFFC3DAB6), Brush(0xFF80B56C),
             Brush(0xFF4EC9B0), Brush(0xFFDCDCAA), Brush(0xFF6CB0EA), Brush(0xFF9CDCFE),
         ];
+        SetSegments(0xFF454A51, 0xFF24567F, 0xFFFFFFFF, 0xFFFFF1E0, 0xFF3D1D00, git: 0xFF5FD0BA, orange: 0xFFFF9A73);
         AccentText = TextOn(accent);
     }
 
@@ -155,6 +194,8 @@ public sealed partial class Palette
         _code = [];
         Error = Text;
         Link = System(hotlight);
+        _calm = _selection = _branch = _sync = _running = _changes = _operation = _conflicts = new(Bar, Text, Text);
+        SegmentProgress = Text;
     }
 
     private void Publish()

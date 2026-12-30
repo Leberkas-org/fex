@@ -19,7 +19,10 @@ public sealed class ManualClock : TimeProvider
         while (_timers.Where(t => t.Due <= end).MinBy(t => t.Due) is { } next)
         {
             _now = next.Due;
-            next.Due += next.Period;
+            if (next.Period > TimeSpan.Zero)
+                next.Due += next.Period;
+            else
+                _timers.Remove(next);
             next.Tick();
         }
 

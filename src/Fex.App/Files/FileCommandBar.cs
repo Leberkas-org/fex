@@ -56,7 +56,8 @@ public sealed class FileCommandBar : Border
         {
             Orientation = Orientation.Horizontal, Spacing = 7,
             Children = { _branchName, _branchCounts.Themed(TextBlock.ForegroundProperty, "SecondaryText"), Ui.Glyph("\uE70D", 8) },
-        }, ShowBranchMenu);
+        });
+        Branch.Click += (_, _) => ShowBranchMenu(Branch, PlacementMode.BottomEdgeAlignedLeft);
         Branch.Padding = new Thickness(10, 0);
         Branch.Height = 32;
         Fetch = GitButton("\uE895", "Fetch", () => _window.Git.Fetch());
@@ -159,7 +160,8 @@ public sealed class FileCommandBar : Border
 
     private void UpdateTexts()
     {
-        var width = Bounds.Width - 76 - (ClaudeCode.IsVisible ? 40 : 0) - (Restart.IsVisible ? 44 : 0);
+        var width = Bounds.Width - 76 - (ClaudeCode.IsVisible ? 40 : 0) - (Restart.IsVisible ? 44 : 0)
+            + (HasGit && !Branch.IsVisible ? 100 : 0);
         foreach (var text in _gitTexts)
             text.IsVisible = width >= 1000;
         foreach (var text in _otherTexts)
@@ -188,9 +190,14 @@ public sealed class FileCommandBar : Border
     private void UpdateGit()
     {
         var state = _window.Repository.State;
-        if (_git.IsVisible != state is not null)
+        var options = _settings.Current.StatusBar;
+        var (hasBranch, hasRemotes) = (options.IsBranchInCommandBar, options.AreRemotesInCommandBar);
+        var isVisible = state is not null && (hasBranch || hasRemotes);
+        if ((_git.IsVisible, Branch.IsVisible, Fetch.IsVisible) != (isVisible, hasBranch, hasRemotes))
         {
-            _git.IsVisible = state is not null;
+            _git.IsVisible = isVisible;
+            Branch.IsVisible = hasBranch;
+            Fetch.IsVisible = Pull.IsVisible = Push.IsVisible = hasRemotes;
             UpdateTexts();
         }
 
@@ -219,7 +226,8 @@ public sealed class FileCommandBar : Border
         ToolTip.SetTip(Branch, name);
     }
 
-    private void ShowBranchMenu()
+    /// <param name="at">What was clicked.</param>
+    internal void ShowBranchMenu(Control at, PlacementMode placement)
     {
         if (_window.Repository.State is not { } state)
             return;
@@ -230,12 +238,12 @@ public sealed class FileCommandBar : Border
         }
 
         var menu = new BranchMenu(state, _window.Git, _settings);
-        var flyout = new Flyout { Placement = PlacementMode.BottomEdgeAlignedLeft, Content = menu };
+        var flyout = new Flyout { Placement = placement, Content = menu };
         menu.Finished += flyout.Hide;
         flyout.Opened += (_, _) => menu.Filter.Focus();
         flyout.Closed += (_, _) => OpenMenu = null;
         OpenMenu = menu;
-        flyout.ShowAt(Branch);
+        flyout.ShowAt(at);
     }
 
     public void Update(TabViewModel tab, FileCommands files)

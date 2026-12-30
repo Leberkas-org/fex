@@ -23,12 +23,7 @@ public sealed class JsonFile<T>(string path, JsonTypeInfo<T> type)
 
             // The serializer sets missing entries to null or zero instead of leaving their defaults.
             var complete = JsonSerializer.SerializeToNode(new T(), type)!.AsObject();
-            foreach (var (name, value) in saved)
-            {
-                if (value is not null)
-                    complete[name] = value.DeepClone();
-            }
-
+            Complete(complete, saved);
             return complete.Deserialize(type) ?? new T();
         }
         catch (Exception e) when (e is JsonException or ArgumentException)
@@ -39,6 +34,17 @@ public sealed class JsonFile<T>(string path, JsonTypeInfo<T> type)
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return new T();
+        }
+    }
+
+    private static void Complete(JsonObject defaults, JsonObject saved)
+    {
+        foreach (var (name, value) in saved)
+        {
+            if (value is JsonObject group && defaults[name] is JsonObject defaultGroup)
+                Complete(defaultGroup, group);
+            else if (value is not null)
+                defaults[name] = value.DeepClone();
         }
     }
 
