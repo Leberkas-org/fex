@@ -89,6 +89,23 @@ Measured with the check `git-speed` on a generated repository with 150,000 commi
   of 100,000 files 19 ms (10), longest stall 24 ms (30). All targets still hold.
 - The program is 28.6 MB. 1.95 MB of that are for web requests, which only the profile pictures need.
 
+## Solutions
+
+Measured with the check `solution-speed` on a generated solution with 300 projects (`scripts/make-big-solution.py`), 2026-12-30.
+
+| Measure | Result |
+|---|---|
+| Projects, after entering the folder's address | 471 ms (416-556) |
+| Longest UI stall while loading them | 13 ms (6-18) |
+| UI stall per page while scrolling | 0.2 ms (0.1-14) |
+| Longest UI stall while searching, also with every project unfolded | 24 ms (9-39) |
+| Longest UI stall after a project has changed on the disk | 0.9 ms (0.7-1.8) |
+
+- Real solutions with up to 46 projects took 20 to 250 ms to read, right after the start of a program without Native AOT.
+- With this change: start 361 ms (331-444), first of 100,000 files 14 ms (11-27), longest stall while loading them 10 ms (9-12). All
+  targets still hold.
+- The program is 49.3 MB.
+
 ## Previews
 
 Measured with the check `preview-speed`, from the arrow key on, in ms. 100 ms of each time is the wait for further keys. The C# file has

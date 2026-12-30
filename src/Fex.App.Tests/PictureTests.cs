@@ -255,6 +255,33 @@ public sealed class PictureTests
         Palette.Current.Apply(new PlatformColorValues());
     }
 
+    /// <summary>The solution of fex itself, which changes nothing in it.</summary>
+    [AvaloniaTheory]
+    [InlineData("light", 430)]
+    [InlineData("dark", 430)]
+    [InlineData("contrast", 430)]
+    [InlineData("light", 160)]
+    [InlineData("dark", 160)]
+    [InlineData("contrast", 160)]
+    public async Task Solution(string theme, double width)
+    {
+        using var shell = new TestShell();
+        shell.Services.Settings.Update(s => s with { ShowPreviewPane = true, PreviewPaneWidth = width, PrefersSolution = true });
+        Palette.Current.Apply(Theme(theme));
+        var project = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "Fex.Core"));
+        var window = await shell.Open(Fex.Core.Navigation.LocationParser.FromPath(project));
+        await TestShell.WaitFor(() => window.Solutions.State?.Solution is not null && window.Repository.State?.Changes is not null);
+        var tree = window.Pane.Solution.Tree;
+        var row = tree.Rows.First(r => r.Text.Title == "Fex.Core");
+        tree.Select(tree.Rows.ToList().IndexOf(row));
+        tree.ContainerFromItem(row)!.Focus();
+        window.Press(Avalonia.Input.Key.Right);
+        await Save(window, $"solution-{theme}-{width}");
+        window.Pane.Solution.Search.Text = "avalonia";
+        await Save(window, $"solution-search-{theme}-{width}");
+        Palette.Current.Apply(new PlatformColorValues());
+    }
+
     private static async Task Save(ExplorerWindow window, string name)
     {
         // Icons arrive in the background.

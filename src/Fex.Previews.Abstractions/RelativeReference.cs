@@ -1,4 +1,4 @@
-namespace Fex.Previews.BuiltIn;
+namespace Fex.Previews;
 
 /// <summary>
 /// Finds what a document refers to with a relative path. Merely looking for a file on another computer would send it the user's
@@ -15,11 +15,20 @@ public static class RelativeReference
     /// <returns>
     /// The full path on the same drive or share. It need not exist. Null if the reference is not relative or leads elsewhere.
     /// </returns>
-    public static string? Resolve(string document, string reference)
+    public static string? Resolve(string document, string reference) => Check(document, reference, Locate);
+
+    /// <summary>
+    /// The same for files that name others by their plain path, in which "%20" and "#" have no special meaning. A folder can be
+    /// named "C#".
+    /// </summary>
+    /// <param name="path">As it is in the file, such as "..\C#\a b.csproj".</param>
+    public static string? ResolvePath(string document, string path) => Check(document, path, LocatePath);
+
+    private static string? Check(string document, string reference, Func<string, string, string?> locate)
     {
         try
         {
-            return Locate(document, reference) is { } path && !HasLink(Path.GetDirectoryName(document)!, path) ? path : null;
+            return locate(document, reference) is { } path && !HasLink(Path.GetDirectoryName(document)!, path) ? path : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
@@ -31,7 +40,12 @@ public static class RelativeReference
     internal static string? Locate(string document, string reference)
     {
         var end = reference.AsSpan().IndexOfAny('#', '?');
-        var path = Uri.UnescapeDataString(end < 0 ? reference : reference[..end]).Trim().Replace('/', '\\');
+        return LocatePath(document, Uri.UnescapeDataString(end < 0 ? reference : reference[..end]));
+    }
+
+    private static string? LocatePath(string document, string path)
+    {
+        path = path.Trim().Replace('/', '\\');
         if (path.Length == 0 || path.StartsWith('\\') || path.AsSpan().IndexOfAny(":*?\"<>|") >= 0 || path.Any(char.IsControl)
             || path.Split('\\').Any(IsDevice))
             return null;

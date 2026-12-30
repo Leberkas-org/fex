@@ -217,7 +217,7 @@ public sealed class RepositoryPaneTests : RepositoryTestBase
         Assert.Equal(1, pane.History.SelectedIndex);
         Assert.True(pane.History.IsFocused);
 
-        ClickOn(pane.ChangesButton);
+        ClickOn(window.Pane.ChangesButton);
         Assert.Equal(RepositoryView.Changes, window.Repository.View);
         window.UpdateLayout();
         var change = (GitChange)pane.Changes.List.Items[0]!;
@@ -228,7 +228,7 @@ public sealed class RepositoryPaneTests : RepositoryTestBase
         window.Type("message");
         ClickOn(pane.Changes.CommitButton);
         await WaitFor(() => window.Repository.State!.Changes is { Count: 0 }, "commit");
-        ClickOn(pane.HistoryButton);
+        ClickOn(window.Pane.HistoryButton);
         Assert.Equal(RepositoryView.History, window.Repository.View);
 
         Settings.Update(s => s with { StatusBar = new() { BranchPlace = BranchPlace.Both } });

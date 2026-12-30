@@ -45,6 +45,8 @@ try
         case "git": checks.Repository(); break;
         case "status-bar": checks.StatusBar(); break;
         case "git-speed": checks.RepositorySpeed(args[3]); break;
+        case "solution": checks.Solution(); break;
+        case "solution-speed": checks.SolutionSpeed(args[3]); break;
         default: throw new ArgumentException(args[2]);
     }
 }
@@ -991,6 +993,134 @@ internal sealed class Checks(string exe, string root, string profile)
     {
         times.Sort();
         Console.WriteLine($"{what}: median {times[times.Count / 2]:0.0} ms, range {times[0]:0.0} to {times[^1]:0.0}");
+    }
+
+    // Solutions
+
+    private static List<string> Projects(nint window) => Find(window, ControlType.List, n => n == "Projects") is { } list
+        ? [.. list.FindAll(TreeScope.Children, Condition.TrueCondition).Cast<AutomationElement>().Select(e => e.Current.Name)]
+        : [];
+
+    private static AutomationElement ProjectRow(nint window, string beginning) => Wait(() => Find(window, ControlType.ListItem, n => n.StartsWith(beginning, StringComparison.Ordinal)))
+        ?? throw new InvalidOperationException($"There is no {beginning}. There are: {string.Join("; ", Projects(window))}");
+
+    /// <summary>A solution with traps, which another program changes and whose folder is renamed.</summary>
+    public void Solution()
+    {
+        void Write(string name, string text)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(root, name))!);
+            System.IO.File.WriteAllText(Path.Combine(root, name), text);
+        }
+
+        var marker = Path.Combine(root, "marker.txt");
+        const string net10 = "<PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>";
+        Write("work/App/App.csproj", $"""
+            <Project Sdk="Microsoft.NET.Sdk" InitialTargets="Run">
+              {net10}
+              <PropertyGroup><X>$([System.IO.File]::WriteAllText('{marker}', 'x'))</X></PropertyGroup>
+              <ItemGroup><ProjectReference Include="..\Core\Core.csproj" /><ProjectReference Include="\\fex-test.invalid\share\Far.csproj" /></ItemGroup>
+              <Target Name="Run"><Exec Command="cmd /c echo x &gt; {marker}" /></Target>
+            </Project>
+            """);
+        Write("work/Core/Core.csproj", $"<Project Sdk=\"Microsoft.NET.Sdk\">{net10}</Project>");
+        Write("work/All.slnx", "<Solution><Folder Name=\"/src/\"><Project Path=\"App/App.csproj\" /><Project Path=\"Core/Core.csproj\" /></Folder></Solution>");
+        var work = Path.Combine(root, "work");
+        var app = Start(work);
+        Win.Press(app, 'P', Win.Alt);
+        That("the projects appear without git", Wait(() => Projects(app).SequenceEqual(["src, solution folder, 2 projects", "App, library, net10.0", "Core, library, net10.0"])));
+        That("the only view is the solution", HasButton(app, "Solution") && Find(app, ControlType.Button, n => n == "History") is null);
+
+        ((ExpandCollapsePattern)ProjectRow(app, "App,").GetCurrentPattern(ExpandCollapsePattern.Pattern)).Expand();
+        That("a project unfolds", Wait(() => Projects(app).Contains("Far, not read") && Projects(app).Contains("Projects, 2")));
+        That("a screen reader hears that", ((ExpandCollapsePattern)ProjectRow(app, "App,").GetCurrentPattern(ExpandCollapsePattern.Pattern)).Current.ExpandCollapseState == ExpandCollapseState.Expanded);
+
+        Write("work/Core/Core.csproj", $"<Project Sdk=\"Microsoft.NET.Sdk\">{net10}<ItemGroup><PackageReference Include=\"New.One\" Version=\"1.2.3\" /></ItemGroup></Project>");
+        Find(app, ControlType.Edit, n => n == "Find a project or package")!.SetFocus();
+        ((ValuePattern)Find(app, ControlType.Edit, n => n == "Find a project or package")!.GetCurrentPattern(ValuePattern.Pattern)).SetValue("new.one");
+        That("an added package is found", Wait(() => Projects(app).Contains("New.One, 1.2.3")));
+        ((ValuePattern)Find(app, ControlType.Edit, n => n == "Find a project or package")!.GetCurrentPattern(ValuePattern.Pattern)).SetValue("");
+
+        That("the tree is back", Wait(() => Projects(app).Contains("App, library, net10.0")));
+        ProjectRow(app, "Core,").SetFocus();
+        Win.Press(app, Enter);
+        That("Enter opens a project", Shows(app, "Core"));
+        That("which is marked", Wait(() => Projects(app).Any(p => p.StartsWith("Core,", StringComparison.Ordinal) && p.EndsWith("contains the open folder", StringComparison.Ordinal))));
+        That("with its users", HasButton(app, "Used by App"));
+        Click(app, "Back");
+        That("and Back returns", Shows(app, "work"));
+        That("nothing of the project ran", !System.IO.File.Exists(marker));
+        That("the folder can be renamed", Wait(() =>
+        {
+            try
+            {
+                Directory.Move(work, work + "2");
+                return true;
+            }
+            catch (IOException)
+            {
+                return false;
+            }
+        }, 3));
+    }
+
+    public void SolutionSpeed(string folder)
+    {
+        System.IO.File.WriteAllText(GitSettings, "");
+        Directory.CreateDirectory(SettingsFolder);
+        System.IO.File.WriteAllText(Path.Combine(SettingsFolder, "settings.json"), "{\"ShowPreviewPane\":true,\"PreviewPaneWidth\":450,\"PrefersSolution\":true}");
+        var parent = Path.GetDirectoryName(folder)!;
+        var app = Start(folder);
+        bool IsShown() => Projects(app).Any(p => p.StartsWith("Area", StringComparison.Ordinal));
+        That("the projects appear", Wait(() => IsShown(), 20));
+
+        double Open(bool observe)
+        {
+            GoTo(app, parent);
+            Shows(app, Path.GetFileName(parent));
+            Thread.Sleep(300);
+            Win.Press(app, 'L', Win.Control);
+            Win.Type(app, folder);
+            var watch = Stopwatch.StartNew();
+            Win.PostMessageW(app, 0x100, 0x0D, 1);
+            var longest = 0.0;
+            while (observe && watch.Elapsed.TotalSeconds < 2)
+            {
+                longest = Math.Max(longest, Win.Delay(app));
+                Thread.Sleep(1);
+            }
+
+            if (observe)
+                return longest;
+            Wait(() => IsShown());
+            return watch.Elapsed.TotalMilliseconds;
+        }
+
+        double Watch(Action act, int milliseconds)
+        {
+            act();
+            var (longest, watch) = (0.0, Stopwatch.StartNew());
+            while (watch.ElapsedMilliseconds < milliseconds)
+            {
+                longest = Math.Max(longest, Win.Delay(app));
+                Thread.Sleep(1);
+            }
+
+            return longest;
+        }
+
+        Report("from the address to the projects", [.. Enumerable.Range(0, 7).Select(_ => Open(observe: false))]);
+        Report("longest stall while loading", [.. Enumerable.Range(0, 7).Select(_ => Open(observe: true))]);
+        Wait(() => IsShown());
+        Find(app, ControlType.ListItem, n => n.StartsWith("Area", StringComparison.Ordinal))!.SetFocus();
+        Report("stall per page while scrolling", [.. Enumerable.Range(0, 60).Select(i => Watch(() => Win.PostMessageW(app, 0x100, i / 20 % 2 == 0 ? PageDown : 0x21, 1), 30))]);
+        var search = (ValuePattern)Find(app, ControlType.Edit, n => n == "Find a project or package")!.GetCurrentPattern(ValuePattern.Pattern);
+
+        // Many projects match the last one, so that all of them are unfolded.
+        Report("longest stall while searching", [.. new[] { "part1", "", "package07", "", "e", "", "package", "" }.Select(t => Watch(() => search.SetValue(t), 400))]);
+        var project = Path.Combine(folder, "src", "P001", "P001.csproj");
+        var text = System.IO.File.ReadAllText(project);
+        Report("longest stall after a change on the disk", [.. Enumerable.Range(0, 6).Select(i => Watch(() => System.IO.File.WriteAllText(project, i == 5 ? text : text + $"<!-- {i} -->"), 700))]);
     }
 
     // Previews

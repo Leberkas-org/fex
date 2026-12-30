@@ -49,6 +49,14 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void Earlier_settings_keep_the_views_of_repositories()
+    {
+        _temp.File("settings.json", "{ \"ShowPreviewPane\": true, \"RepositoryView\": \"Changes\" }");
+        using var store = Open();
+        Assert.Equal((RepositoryView.Changes, false), (store.Current.RepositoryView, store.Current.PrefersSolution));
+    }
+
+    [Fact]
     public void Damaged_file_is_kept_and_replaced_by_defaults()
     {
         var path = _temp.File("settings.json", "{ \"WindowWidth\": 12");

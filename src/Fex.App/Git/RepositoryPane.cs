@@ -10,8 +10,8 @@ using Fex.Core.Settings;
 
 namespace Fex.App.Git;
 
-/// <summary>Shows a repository where otherwise a file is previewed: its history, or its changes with a commit box.</summary>
-public sealed class RepositoryPane : Border
+/// <summary>A view of a repository: its history, or its changes with a commit box.</summary>
+public sealed class RepositoryPane : Panel
 {
     private readonly RepositoryModel _model;
     private readonly RepositoryCommands _commands;
@@ -31,17 +31,7 @@ public sealed class RepositoryPane : Border
         _model = model;
         _commands = commands;
         _settings = settings;
-        BorderThickness = new Thickness(1, 0, 0, 0);
-        this.Themed(BackgroundProperty, "Content").Themed(BorderBrushProperty, "Line");
         AutomationProperties.SetName(this, "Repository");
-
-        HistoryButton = ViewButton("History", RepositoryView.History);
-        ChangesButton = ViewButton("Changes", RepositoryView.Changes);
-        var views = new Border
-        {
-            BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(8, 0),
-            Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { HistoryButton, ChangesButton } },
-        }.Themed(BorderBrushProperty, "Line");
 
         _conflictTitle.Themed(TextBlock.ForegroundProperty, "Error");
         AbortButton = new Button { Padding = new Thickness(12, 6) };
@@ -62,7 +52,7 @@ public sealed class RepositoryPane : Border
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 8),
             },
             new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { AcceptPictures, DeclinePictures } })
-            .Themed(BackgroundProperty, "Bar");
+            .Themed(Border.BackgroundProperty, "Bar");
 
         _problem = new SelectableTextBlock { Margin = new Thickness(14, 10), TextWrapping = TextWrapping.Wrap }
             .Themed(SelectableTextBlock.ForegroundProperty, "Error");
@@ -83,19 +73,15 @@ public sealed class RepositoryPane : Border
         _historyView = new DockPanel { Children = { Details, new Panel { Children = { History.Scroll, _noCommits } } } };
 
         Changes = new ChangesView(model, commands);
-        foreach (var part in new Control[] { views, Conflict, Offer, _problem })
+        foreach (var part in new Control[] { Conflict, Offer, _problem })
             DockPanel.SetDock(part, Dock.Top);
-        _content = new DockPanel { Children = { views, Conflict, Offer, _problem, new Panel { Children = { _historyView, Changes } } } };
+        _content = new DockPanel { Children = { Conflict, Offer, _problem, new Panel { Children = { _historyView, Changes } } } };
         _message = new SelectableTextBlock { Margin = new Thickness(16), TextWrapping = TextWrapping.Wrap }
             .Themed(SelectableTextBlock.ForegroundProperty, "Text");
         _refusal = new ScrollViewer { Content = _message, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, IsVisible = false };
-        Child = new Panel { Children = { _content, _refusal } };
+        Children.AddRange([_content, _refusal]);
         model.Changed += Update;
     }
-
-    internal ToggleButton HistoryButton { get; }
-
-    internal ToggleButton ChangesButton { get; }
 
     internal HistoryList History { get; }
 
@@ -118,24 +104,12 @@ public sealed class RepositoryPane : Border
     /// <summary>Shown instead of the views if git refuses the repository.</summary>
     internal string? Message => _content.IsVisible ? _noCommits.IsEffectivelyVisible ? _noCommits.Text : null : _message.Text;
 
-    private ToggleButton ViewButton(string text, RepositoryView view)
-    {
-        var button = new ToggleButton { Content = text };
-        button.Classes.Add("view");
-        button.Click += (_, _) =>
-        {
-            _model.SetView(view);
-            Update();
-        };
-        return button;
-    }
-
     private static Border Banner(params Control[] parts)
     {
         var panel = new StackPanel();
         panel.Children.AddRange(parts);
         return new Border { Padding = new Thickness(14, 10), BorderThickness = new Thickness(0, 0, 0, 1), Child = panel }
-            .Themed(BorderBrushProperty, "Line");
+            .Themed(Border.BorderBrushProperty, "Line");
     }
 
     public void Update()
@@ -151,9 +125,6 @@ public sealed class RepositoryPane : Border
         _refusal.IsVisible = !_content.IsVisible;
         _message.Text = state.Refusal is { } refusal ? $"Git does not open this repository.\n\n{refusal}" : null;
         var isHistory = _model.View == RepositoryView.History;
-        HistoryButton.IsChecked = isHistory;
-        ChangesButton.IsChecked = !isHistory;
-        ChangesButton.Content = state.Changes is { } changes ? $"Changes ({changes.Count:N0})" : "Changes";
         Offer.IsVisible = isHistory && _settings.Current.ProfilePictures is null && state.History?.Commits.Count > 0;
         _problem.Text = state.Problem;
         _problem.IsVisible = state.Problem is not null;

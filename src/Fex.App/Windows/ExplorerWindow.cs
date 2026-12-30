@@ -16,6 +16,7 @@ using Fex.App.Navigation;
 using Fex.App.Previews;
 using Fex.App.Programs;
 using Fex.App.Settings;
+using Fex.App.Solutions;
 using Fex.App.StatusBar;
 using Fex.App.Tabs;
 using Fex.App.Updates;
@@ -26,7 +27,7 @@ using Fex.Core.Previews;
 using Fex.Core.Sessions;
 using Fex.Core.Settings;
 using Fex.Core.StatusBar;
-using Fex.Previews.BuiltIn;
+using Fex.Previews;
 
 namespace Fex.App.Windows;
 
@@ -73,7 +74,7 @@ public sealed class ExplorerWindow : Window
     /// <param name="post">Runs an action on the UI thread.</param>
     public ExplorerWindow(
         FilesFeature files, NavigationFeature navigation, TabOpener opener, GitFeature git, PreviewService previews, ProgramsFeature programs,
-        SettingsFeature settingsFeature, StatusBarFeature status, AppUpdates updates, WindowManager windows, Action<Action> post)
+        SettingsFeature settingsFeature, StatusBarFeature status, SolutionFeature solutions, AppUpdates updates, WindowManager windows, Action<Action> post)
     {
         _filesFeature = files;
         _programs = programs;
@@ -118,9 +119,13 @@ public sealed class ExplorerWindow : Window
         Preview = new PreviewPane(previews, post, path => programs.Search.Console?.RunnerOf(path));
         Preview.LinkActivated += (document, address) => _ = FollowLink(document, address);
         Preview.RunRequested += path => _ = Files.RunScript(path);
-        RepositoryPane = new RepositoryPane(Repository, Git, _settings, git.Portraits) { IsVisible = false };
+        RepositoryPane = new RepositoryPane(Repository, Git, _settings, git.Portraits);
         RepositoryPane.Changes.OpenRequested += Reveal;
-        _side = new Panel { Children = { Preview, RepositoryPane } };
+        Solutions = new SolutionModel(solutions.Threads, post);
+        Pane = new FolderPane(Solutions, Repository, RepositoryPane, _settings) { IsVisible = false };
+        Pane.ViewChanged += UpdateSelection;
+        Pane.Solution.ProjectChosen += folder => _shown?.Navigate(folder);
+        _side = new Panel { Children = { Preview, Pane } };
 
         _back = Ui.IconButton("\uE72B", "Back (Alt+Left)", () => Execute(AppCommand.Back));
         _forward = Ui.IconButton("\uE72A", "Forward (Alt+Right)", () => Execute(AppCommand.Forward));
@@ -196,6 +201,10 @@ public sealed class ExplorerWindow : Window
     public RepositoryCommands Git { get; }
 
     internal RepositoryPane RepositoryPane { get; }
+
+    internal SolutionModel Solutions { get; }
+
+    internal FolderPane Pane { get; }
 
     internal FileCommandBar CommandBar => _commands;
 
@@ -446,6 +455,7 @@ public sealed class ExplorerWindow : Window
         if (_shown is null)
         {
             Repository.Follow(null);
+            Solutions.Follow(null);
             return;
         }
 
@@ -487,6 +497,7 @@ public sealed class ExplorerWindow : Window
         _filter.PlaceholderText = $"Filter {tab.Location.DisplayName}";
         UpdateTitle();
         Repository.Follow(tab);
+        Solutions.Follow(tab);
         UpdateSelection();
     }
 
@@ -502,11 +513,9 @@ public sealed class ExplorerWindow : Window
         // A hidden pane creates no previews and reads no history.
         var isShown = _settings.Current.ShowPreviewPane;
         var file = isShown && selected is [{ IsFolder: false } only] ? only : null;
-        var isRepository = isShown && file is null && Repository.State is not null;
+        Pane.Update(isShown && file is null);
         Preview.Show(file);
-        Preview.IsVisible = isShown && !isRepository;
-        RepositoryPane.IsVisible = isRepository;
-        Repository.SetVisible(isShown && file is null);
+        Preview.IsVisible = isShown && !Pane.IsVisible;
         _statusBar.Update();
     }
 
@@ -555,7 +564,7 @@ public sealed class ExplorerWindow : Window
     {
         if (_shown?.Selection.Selected is [{ IsFolder: false }])
             _shown.Selection.Clear();
-        _settings.Update(s => s with { ShowPreviewPane = true, RepositoryView = RepositoryView.Changes });
+        _settings.Update(s => s with { ShowPreviewPane = true, RepositoryView = RepositoryView.Changes, PrefersSolution = false });
     }
 
     private void OnRefreshClicked()
@@ -603,6 +612,7 @@ public sealed class ExplorerWindow : Window
             case AppCommand.Refresh:
                 tab.Refresh();
                 Repository.Refresh();
+                Solutions.Refresh();
                 break;
             case AppCommand.EditAddress: _address.BeginEdit(); break;
             case AppCommand.Filter:
@@ -639,7 +649,7 @@ public sealed class ExplorerWindow : Window
 
         // Keys for files, such as Delete, must not reach files while the user is somewhere else.
         var isElsewhere = focused is TextBox or SelectableTextBlock
-            || focused is Visual visual && (RepositoryPane.IsVisualAncestorOf(visual) || Preview.IsVisualAncestorOf(visual)
+            || focused is Visual visual && (Pane.IsVisualAncestorOf(visual) || Preview.IsVisualAncestorOf(visual)
                 || _statusBar.IsVisualAncestorOf(visual));
         var shortcut = Shortcuts.Find(e.Key, e.KeyModifiers, isElsewhere);
         if (shortcut is null)
@@ -1034,6 +1044,7 @@ public sealed class ExplorerWindow : Window
         _statusBar.Close();
         _activities.Close();
         Repository.Dispose();
+        Solutions.Dispose();
         foreach (var tab in Tabs.All.ToList())
         {
             Tabs.Remove(tab);

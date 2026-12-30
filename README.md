@@ -31,6 +31,7 @@ is missing when you work with projects all day.
   internet.
 - **Git where the files are.** See the branch, history and changes. Commit, fetch, pull, push and switch branches. Paste the
   address of a repository into the address bar to clone it.
+- **.NET solutions at a glance.** See the projects of a `.slnx` file, what they use and their .NET versions.
 - **Safe with your files.** Copying, moving, renaming and deleting use Windows' own dialogs and the Recycle Bin, and Ctrl+Z
   undoes them.
 - **Safe with other people's repositories.** Their hooks only run if you allow it.

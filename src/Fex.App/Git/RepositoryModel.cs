@@ -29,13 +29,19 @@ public sealed class RepositoryModel(RepositoryService service, SettingsStore set
     private string? _root;
     private Location? _location;
     private int _search;
-    private bool _isVisible, _isMinimized;
+    private bool _isVisible, _isCovered, _isMinimized;
     private TaskCompletionSource<RepositoryState?> _known = new();
 
     /// <summary>Null outside of repositories, without git, and until something is known.</summary>
     public RepositoryState? State { get; private set; }
 
     public RepositoryDraft Draft { get; private set; } = new();
+
+    /// <summary>The folder lies in a repository. Git may still have to answer, or may not be installed.</summary>
+    public bool IsFound => _root is not null;
+
+    /// <summary>Whether the search is over. Then <see cref="State"/> is null if there is no repository to show.</summary>
+    public bool IsKnown => State is not null || _location is not FolderLocation || _known.Task.IsCompleted;
 
     /// <summary>Follow the settings, so that all windows show the same view.</summary>
     public RepositoryView View => settings.Current.RepositoryView;
@@ -83,7 +89,8 @@ public sealed class RepositoryModel(RepositoryService service, SettingsStore set
         if (root is null)
         {
             Leave();
-            _known.TrySetResult(null);
+            if (_known.TrySetResult(null))
+                Changed?.Invoke();
         }
         else if (_root is null || !root.Equals(_root, StringComparison.OrdinalIgnoreCase))
         {
@@ -133,11 +140,12 @@ public sealed class RepositoryModel(RepositoryService service, SettingsStore set
     }
 
     /// <summary>Whether the pane with the repository can be seen. Otherwise the history is not read.</summary>
-    public void SetVisible(bool isVisible)
+    /// <param name="isCovered">Only the number of changes can be seen, because the pane shows something else.</param>
+    public void SetVisible(bool isVisible, bool isCovered = false)
     {
-        if (_isVisible == isVisible)
+        if ((_isVisible, _isCovered) == (isVisible, isCovered))
             return;
-        _isVisible = isVisible;
+        (_isVisible, _isCovered) = (isVisible, isCovered);
         UpdateParts();
     }
 
@@ -150,10 +158,8 @@ public sealed class RepositoryModel(RepositoryService service, SettingsStore set
         UpdateParts();
     }
 
-    public void SetView(RepositoryView view)
-    {
-        settings.Update(s => s with { RepositoryView = view });
-    }
+    /// <summary>Shows a view of the repository, also if the user otherwise prefers the solution.</summary>
+    public void SetView(RepositoryView view) => settings.Update(s => s with { RepositoryView = view, PrefersSolution = false });
 
     /// <summary>Another window may have changed the view.</summary>
     public void OnSettingsChanged()
@@ -170,7 +176,7 @@ public sealed class RepositoryModel(RepositoryService service, SettingsStore set
     {
         // The number of changes is always visible with the pane, and the status bar can show it as well.
         var parts = _isVisible || settings.Current.StatusBar.NeedsChanges ? RepositoryParts.Changes : RepositoryParts.None;
-        if (_isVisible && View == RepositoryView.History)
+        if (_isVisible && !_isCovered && View == RepositoryView.History)
             parts |= RepositoryParts.History;
         if (_isMinimized)
             parts = RepositoryParts.None;

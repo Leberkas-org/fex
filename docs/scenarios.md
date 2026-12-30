@@ -511,3 +511,43 @@ App means the check `status-bar`. The colors, both styles and contrast themes ar
 | Status bar below the page | Test: `Bar_stays_below_the_settings_page_without_clicks` |  |
 | Selection turned off | Test: `Left_segments_select` |  |
 | Branch in the command bar | Test: `Branch_and_remote_buttons_appear_where_the_user_wants`; App |  |
+
+## solution-overview, and what changed with it
+
+App means the check `solution`. The look in all themes and at the smallest width is in the pictures of `PictureTests.Solution`.
+
+| Scenario | Passed | Open |
+|---|---|---|
+| Folder of a project | Test: `Solutions_are_found_upwards_until_the_root_of_the_repository`, `Open_projects` |  |
+| Outside a repository, no git | Test: `Solution_outside_of_a_repository`, `Repository_without_git`; App |  |
+| No solution, solution above the repository | Test: `No_solution`, `Solutions_are_found_upwards_until_the_root_of_the_repository` |  |
+| Two solutions in one folder | Test: `Choose_another_solution` |  |
+| Open a project from the tree | Test: `Open_projects` |  |
+| Nested solution folders | Test: `Folders_and_projects`, `Fold_and_unfold` |  |
+| Missing project, damaged project | Test: `Damaged_missing_too_large_and_other_files`, `Solution_outside_of_a_repository` |  |
+| Damaged solution | Test: `Damaged_solution`, `Choose_another_solution` |  |
+| Follow a dependency, projects that use each other | Test: `Fold_and_unfold` |  |
+| Central versions | Test: `Versions_of_packages`, `Everything_supported_is_the_same_as_for_msbuild` |  |
+| Dependency and version from shared settings | Test: `Shared_settings_and_their_imports`, `Package_for_tests_makes_a_test_project` |  |
+| No dependencies | Test: `Solution_outside_of_a_repository`, `Screen_readers` |  |
+| Several versions | Test: `Frameworks`, `Several_frameworks`, `Solution_outside_of_a_repository` |  |
+| Windows version | Test: `Open_projects` |  |
+| No global.json | Test: `Version_of_the_sdk` |  |
+| Unknown framework, unknown and unmet conditions | Test: `Frameworks`, `Removed_updated_and_conditional_packages` |  |
+| Search for a package, nothing found, clear the search | Test: `Search_for_projects_and_packages`; App |  |
+| Click a project, folder inside a project, who uses it, outside of all | Test: `Open_projects`; App |  |
+| Only unfold | Test: `Fold_and_unfold` |  |
+| Harmful project | Test: `Nothing_is_touched_outside_and_nothing_runs`; App |  |
+| Path to another computer | Test: `Nothing_is_touched_outside_and_nothing_runs`, `Plain_paths` | A `.slnx` that is itself a link: the test needs the developer mode of Windows |
+| Without the SDK | fex reads the files itself and starts nothing | On a computer without the SDK |
+| Package added elsewhere | Test: `Changes_appear_and_the_tree_stays`; App |  |
+| Shared settings above the solution | Test: `Changes_appear_and_the_tree_stays` reads everything again with F5, `Changed_shared_file` |  |
+| Rename the folder | Test: `Folder_of_a_shown_solution_can_be_renamed`; App |  |
+| Large solution | `docs/performance.md` |  |
+| Hidden pane | Test: `Hidden_pane_reads_nothing` |  |
+| Late result | Test: `Only_the_last_solution_is_shown` |  |
+| Keyboard | Test: `Keyboard`; App |  |
+| Screen reader | Test: `Screen_readers`; App | Listen to it with Narrator |
+| Preview pane outside of a repository | Test: `Solution_outside_of_a_repository`, `No_solution` |  |
+| Solution was used last, repository without a solution | Test: `Views_of_a_repository_with_a_solution`, `View_used_last_counts_in_every_window_and_after_a_restart`, `Slow_git` |  |
+| Git refuses a repository with a solution | Test: `Refused_repository_with_a_solution` |  |

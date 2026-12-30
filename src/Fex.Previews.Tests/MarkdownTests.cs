@@ -227,6 +227,18 @@ public sealed class MarkdownTests : IDisposable
     public void Only_relative_paths(string reference, string? expected) =>
         Assert.Equal(expected, RelativeReference.Resolve("C:\\docs\\sub\\page.md", reference));
 
+    [Theory]
+    [InlineData("..\\C#\\a%20b.csproj", "C:\\docs\\C#\\a%20b.csproj")]
+    [InlineData("a b/c.csproj", "C:\\docs\\sub\\a b\\c.csproj")]
+    [InlineData("\\\\server\\share\\a.csproj", null)]
+    [InlineData("//server/share/a.csproj", null)]
+    [InlineData("C:\\docs\\a.csproj", null)]
+    [InlineData("\\docs\\a.csproj", null)]
+    [InlineData("sub\\NUL.csproj", null)]
+    [InlineData("a.csproj:stream", null)]
+    [InlineData("", null)]
+    public void Plain_paths(string path, string? expected) => Assert.Equal(expected, RelativeReference.ResolvePath("C:\\docs\\sub\\all.slnx", path));
+
     [Fact]
     public void Nothing_leaves_a_network_share()
     {
@@ -254,6 +266,7 @@ public sealed class MarkdownTests : IDisposable
             Assert.True(File.Exists(PathOf("linked/a.png")));
 
             Assert.Equal("p({MissingPicture:A})", await Read("![A](linked/a.png)"));
+            Assert.Null(RelativeReference.ResolvePath(PathOf("all.slnx"), "linked\\a.png"));
 
             // The user has opened this folder, so what is in it counts as being beside the page.
             var page = Path.Combine(_folder, "linked", "page.md");
