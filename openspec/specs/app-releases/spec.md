@@ -6,41 +6,23 @@ Defines how versions of the app are created and published, so that every publish
 
 ## Requirements
 
-### Requirement: Collect changes for a release
-The system SHALL keep one release pull request up to date with the next version and a changelog of the changes since the last release.
+### Requirement: Release by tag
+Pushing a tag made of "v" and a version with three numbers SHALL publish that version without further manual steps. Its notes SHALL list the features and fixes since the previous release.
 
-#### Scenario: Feature or fix is pushed
-- **WHEN** a commit marked as a feature or fix reaches the main branch
-- **THEN** the release pull request lists it and shows the resulting version
+#### Scenario: Push a version tag
+- **WHEN** the tag v0.1.0 is pushed and all steps succeed
+- **THEN** version 0.1.0 is public, with its notes and files
+- **AND** installed copies with a lower version find it
 
-#### Scenario: Nothing worth releasing
-- **WHEN** only commits that do not affect users were pushed since the last release
-- **THEN** no release pull request is opened
-
-### Requirement: Derive the version from the changes
-The system SHALL number releases by semantic versioning. Before 1.0, features and breaking changes raise the minor version and fixes the patch version.
-
-#### Scenario: Fix
-- **WHEN** the last release is 0.1.0 and only fixes follow
-- **THEN** the next version is 0.1.1
-
-#### Scenario: Breaking change before 1.0
-- **WHEN** the last release is 0.1.0 and a breaking change follows
-- **THEN** the next version is 0.2.0
-
-### Requirement: Release by merging
-Merging the release pull request SHALL create the tag and publish the release without further manual steps.
-
-#### Scenario: Merge the release pull request
-- **WHEN** the release pull request is merged and all steps succeed
-- **THEN** the release is public, with its changelog and files
-- **AND** installed copies find it
+#### Scenario: Push something else
+- **WHEN** a branch or a tag that is not a version is pushed
+- **THEN** nothing is released
 
 ### Requirement: Publish only complete releases
 A release SHALL stay hidden from users until its tests have passed and all its files are uploaded.
 
 #### Scenario: Build fails
-- **WHEN** testing, building or uploading fails after the merge
+- **WHEN** testing, building or uploading fails after the tag was pushed
 - **THEN** the release is not public and installed copies do not find it
 
 #### Scenario: Repeat a failed release
