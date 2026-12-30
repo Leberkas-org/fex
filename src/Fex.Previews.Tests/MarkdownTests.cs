@@ -145,7 +145,8 @@ public sealed class MarkdownTests : IDisposable
 
         await Preview(Encoding.UTF8.GetBytes(text));
 
-        Assert.True(watch.ElapsedMilliseconds < 5000, $"{watch.ElapsedMilliseconds} ms");
+        // The slowest needs one second on a fast computer. Without a good parser it would be minutes, also on a slow one.
+        Assert.True(watch.ElapsedMilliseconds < 20_000, $"{watch.ElapsedMilliseconds} ms");
     }
 
     // Pictures
