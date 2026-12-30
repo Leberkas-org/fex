@@ -8,15 +8,13 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/Fex.App/Fex.App.csproj" />
+    <Project Path="src/Fex.App.Tests/Fex.App.Tests.csproj" />
     <Project Path="src/Fex.Core/Fex.Core.csproj" />
+    <Project Path="src/Fex.Core.Tests/Fex.Core.Tests.csproj" />
     <Project Path="src/Fex.Previews.Abstractions/Fex.Previews.Abstractions.csproj" />
     <Project Path="src/Fex.Previews.BuiltIn/Fex.Previews.BuiltIn.csproj" />
+    <Project Path="src/Fex.Previews.Tests/Fex.Previews.Tests.csproj" />
     <Project Path="src/Fex.Windows/Fex.Windows.csproj" />
-  </Folder>
-  <Folder Name="/tests/">
-    <Project Path="tests/Fex.App.Tests/Fex.App.Tests.csproj" />
-    <Project Path="tests/Fex.Core.Tests/Fex.Core.Tests.csproj" />
-    <Project Path="tests/Fex.Previews.Tests/Fex.Previews.Tests.csproj" />
-    <Project Path="tests/Fex.Windows.Tests/Fex.Windows.Tests.csproj" />
+    <Project Path="src/Fex.Windows.Tests/Fex.Windows.Tests.csproj" />
   </Folder>
 </Solution>

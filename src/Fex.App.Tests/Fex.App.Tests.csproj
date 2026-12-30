@@ -7,6 +7,6 @@
     <Compile Include="..\Fex.Core.Tests\TempFolder.cs" Link="TempFolder.cs" />
     <Compile Include="..\Fex.Core.Tests\Git\GitSandbox.cs" Link="GitSandbox.cs" />
     <PackageReference Include="Avalonia.Headless.XUnit" />
-    <ProjectReference Include="..\..\src\Fex.App\Fex.App.csproj" />
+    <ProjectReference Include="..\Fex.App\Fex.App.csproj" />
   </ItemGroup>
 </Project>

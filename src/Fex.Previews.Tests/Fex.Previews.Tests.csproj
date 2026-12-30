@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Fex.Previews.BuiltIn\Fex.Previews.BuiltIn.csproj" />
+  </ItemGroup>
+</Project>

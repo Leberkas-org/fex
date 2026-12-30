@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <PackageReference Include="Akka.TestKit.Xunit" />
-    <ProjectReference Include="..\..\src\Fex.Core\Fex.Core.csproj" />
+    <ProjectReference Include="..\Fex.Core\Fex.Core.csproj" />
   </ItemGroup>
 </Project>
