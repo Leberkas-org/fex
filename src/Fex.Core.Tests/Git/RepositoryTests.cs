@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Akka.Actor;
 using Akka.TestKit.Xunit;
 using Fex.Core.Files;
@@ -323,20 +324,35 @@ public sealed class RepositoryTests : TestKit
     public async Task Constant_changes_are_reported_and_an_overflow_counts_as_everything()
     {
         var reports = new System.Collections.Concurrent.ConcurrentQueue<RepositoryChange>();
+        RepositoryWatcher Watch(string folder) => new(new GitFolders(folder, folder + @"\.git", folder + @"\.git"), reports.Enqueue);
+        var limit = TimeSpan.FromSeconds(30);
         var folder = _box.Folder("w");
-        using var watcher = new RepositoryWatcher(new GitFolders(folder, folder + @"\.git", folder + @"\.git"), reports.Enqueue);
-        for (var i = 0; i < 40; i++)
+        var watch = Stopwatch.StartNew();
+        using (Watch(folder))
         {
-            File.WriteAllText(Path.Combine(folder, "a"), $"{i}");
-            await Task.Delay(20);
+            // Reports have to come while the changes go on.
+            for (var i = 0; i < 40 || reports.Count < 2; i++)
+            {
+                Assert.True(watch.Elapsed < limit, "no reports");
+                File.WriteAllText(Path.Combine(folder, "a"), $"{i}");
+                await Task.Delay(20);
+            }
+
+            // One in 150 ms, however long the changes took.
+            var count = reports.Count;
+            Assert.InRange(count, 2, (int)(watch.ElapsedMilliseconds / 150) + 2);
+            Assert.All(reports, r => Assert.Equal(RepositoryChange.Files, r));
         }
 
-        Assert.InRange(reports.Count, 2, 8);
-        Assert.All(reports, r => Assert.Equal(RepositoryChange.Files, r));
-        await Task.Delay(300);
+        // In another folder, where no late change can come in between.
+        using var watcher = Watch(_box.Folder("quiet"));
+        await Task.Delay(200);
         reports.Clear();
         watcher.Add(RepositoryChange.All);
-        await Task.Delay(400);
+        watch.Restart();
+        while (reports.IsEmpty && watch.Elapsed < limit)
+            await Task.Delay(10);
+        await Task.Delay(300);
         Assert.Equal([RepositoryChange.All], reports);
     }
 

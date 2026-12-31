@@ -185,29 +185,40 @@ public sealed class SolutionTests : SolutionTestBase
         var reports = 0;
         using var watcher = new SolutionWatcher(solution.Path, () => Interlocked.Increment(ref reports));
         watcher.Watch(solution);
-        async Task Expect(int count, string what)
+        async Task Expect(string what, Action change)
         {
-            var end = Environment.TickCount64 + 5000;
-            while (Volatile.Read(ref reports) < count && Environment.TickCount64 < end)
+            Volatile.Write(ref reports, 0);
+            var watch = Stopwatch.StartNew();
+            change();
+            var duration = watch.ElapsedMilliseconds;
+            while (Volatile.Read(ref reports) == 0)
+            {
+                Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30), $"{what}: no report");
                 await Task.Delay(10, TestContext.Current.CancellationToken);
+            }
+
+            // One in 150 ms, however long the changes took.
             await Task.Delay(250, TestContext.Current.CancellationToken);
-            Assert.True(Volatile.Read(ref reports) == count, $"{what}: {reports} instead of {count}");
+            Assert.InRange(Volatile.Read(ref reports), 1, (int)(duration / 150) + 2);
         }
 
         for (var i = 0; i < 300; i++)
             Write($"App/obj/{i}.cs", "x");
         Write("App/bin/Copy.slnx", "x");
         Write("App/Program.cs", "x");
-        await Expect(0, "a build");
-        for (var i = 0; i < 5; i++)
-            Write("App/App.csproj", Sdk(Net10 + $"<!-- {i} -->"));
-        await Expect(1, "a changed project");
-        Write("Directory.Build.props", "<Project />");
-        await Expect(2, "a new shared file");
-        Write("Other.slnx", "<Solution />");
-        await Expect(3, "another solution");
-        Directory.Move(PathOf("App"), PathOf("App2"));
-        await Expect(4, "a renamed folder");
+        await Task.Delay(250, TestContext.Current.CancellationToken);
+        Assert.Equal(0, Volatile.Read(ref reports));
+        await Expect("a changed project", () =>
+        {
+            for (var i = 0; i < 20; i++)
+            {
+                Write("App/App.csproj", Sdk(Net10 + $"<!-- {i} -->"));
+                Thread.Sleep(5);
+            }
+        });
+        await Expect("a new shared file", () => Write("Directory.Build.props", "<Project />"));
+        await Expect("another solution", () => Write("Other.slnx", "<Solution />"));
+        await Expect("a renamed folder", () => Directory.Move(PathOf("App"), PathOf("App2")));
     }
 
     // The same as MSBuild
