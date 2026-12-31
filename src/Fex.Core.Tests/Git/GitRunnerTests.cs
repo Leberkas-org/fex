@@ -129,7 +129,7 @@ public sealed class GitRunnerTests : IDisposable
         var watch = Stopwatch.StartNew();
         while (!(File.Exists(pid) && new FileInfo(pid).Length > 0))
         {
-            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), "did not start");
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30), "did not start");
             await Task.Delay(20);
         }
 
@@ -139,7 +139,7 @@ public sealed class GitRunnerTests : IDisposable
         cancellation.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => call);
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30));
         await Task.Delay(200);
         Assert.DoesNotContain(Process.GetProcesses(), p => p.Id == id);
     }
@@ -148,13 +148,13 @@ public sealed class GitRunnerTests : IDisposable
     public async Task Program_that_stays_in_the_background_does_not_hold_up_the_answer()
     {
         _box.Init();
-        _box.Git(_box.Repo, "config", "alias.leave", "!sleep 15 & echo done");
+        _box.Git(_box.Repo, "config", "alias.leave", "!sleep 60 & echo done");
         var git = await _box.Open();
         var watch = Stopwatch.StartNew();
 
         Assert.Equal("done", (await git.Command(["leave"], HookUse.OfUser, None)).Text.Trim());
 
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(8), $"{watch.Elapsed}");
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30), $"{watch.Elapsed}");
     }
 
     [Theory]

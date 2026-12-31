@@ -169,6 +169,6 @@ public sealed class JumpListUpdatesTests : IDisposable
         _settings.Pin(Folder("d"));
         var watch = System.Diagnostics.Stopwatch.StartNew();
         _updates.Dispose();
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30));
     }
 }

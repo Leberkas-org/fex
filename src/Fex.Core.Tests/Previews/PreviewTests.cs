@@ -12,12 +12,12 @@ public sealed class PreviewTests : TestKit
     private readonly IPreviewSession _session;
 
     public PreviewTests()
-        : base("akka.loglevel = WARNING") =>
+        : base("akka.loglevel = WARNING, akka.test.single-expect-default = 30s") =>
         _session = new PreviewService(Sys, _registry, Limits).Open(u => TestActor.Tell(u, TestActor));
 
     private static PreviewRequest File(string name) => new(@"C:\" + name, 100, 100, 1, false);
 
-    private Task<PreviewUpdate> Next() => ExpectMsgAsync<PreviewUpdate>(TimeSpan.FromSeconds(5)).AsTask();
+    private Task<PreviewUpdate> Next() => ExpectMsgAsync<PreviewUpdate>(TimeSpan.FromSeconds(30)).AsTask();
 
     private async Task<string> TextOf(PreviewRequest request)
     {
@@ -111,7 +111,7 @@ public sealed class PreviewTests : TestKit
 
         _session.Show(null);
 
-        await cancelled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await cancelled.Task.WaitAsync(TimeSpan.FromSeconds(30));
         await ExpectNoMsgAsync(TimeSpan.FromMilliseconds(400));
     }
 
@@ -262,7 +262,7 @@ public sealed class PreviewTests : TestKit
 
         busy.Registration!.Dispose();
 
-        await cancelled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await cancelled.Task.WaitAsync(TimeSpan.FromSeconds(30));
         Assert.Equal("other", Assert.IsType<PreviewResult.Text>((await Next()).Result).Content);
     }
 

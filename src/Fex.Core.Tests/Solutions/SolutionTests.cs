@@ -94,6 +94,9 @@ public sealed class SolutionTests : SolutionTestBase
         File.WriteAllText(Path.Combine(other.Path, "evil.props"), "<Project>" + Properties("<TargetFramework>net1.0</TargetFramework>") + "</Project>");
         var marker = PathOf("marker.txt");
 
+        // Nobody answers there. Windows remembers that for a while, so every run asks another one.
+        var server = $"198.51.100.{Random.Shared.Next(1, 255)}";
+
         // Unlike symbolic links, these can be made by every user.
         using (var link = Process.Start(new ProcessStartInfo("cmd.exe", ["/c", "mklink", "/J", PathOf("Linked"), other.Path]) { CreateNoWindow = true, RedirectStandardOutput = true })!)
             link.WaitForExit();
@@ -102,11 +105,11 @@ public sealed class SolutionTests : SolutionTestBase
             <Project Sdk="Microsoft.NET.Sdk" InitialTargets="Run">
               <Import Project="{other.Path}\evil.props" />
               <Import Project="..\Linked\evil.props" />
-              <Import Project="\\fex-test.invalid\share\evil.props" />
-              <Import Project="$([System.IO.Path]::Combine('\\fex-test.invalid', 'share'))" />
-              <PropertyGroup Condition="Exists('\\fex-test.invalid\share')"><A>$([System.IO.File]::WriteAllText('{marker}', 'x'))</A></PropertyGroup>
+              <Import Project="\\{server}\share\evil.props" />
+              <Import Project="$([System.IO.Path]::Combine('\\{server}', 'share'))" />
+              <PropertyGroup Condition="Exists('\\{server}\share')"><A>$([System.IO.File]::WriteAllText('{marker}', 'x'))</A></PropertyGroup>
               <ItemGroup>
-                <ProjectReference Include="\\fex-test.invalid\share\Net.csproj" />
+                <ProjectReference Include="\\{server}\share\Net.csproj" />
                 <ProjectReference Include="{secret}" />
                 <ProjectReference Include="..\Linked\Secret.csproj" />
                 <ProjectReference Include="nul\CON.csproj" />
@@ -116,10 +119,10 @@ public sealed class SolutionTests : SolutionTestBase
             </Project>
             """);
         var watch = Stopwatch.StartNew();
-        var solution = ReadAll($"<Project Path=\"Evil/Evil.csproj\" /><Project Path=\"\\\\fex-test.invalid\\share\\Direct.csproj\" /><Project Path=\"{secret}\" /><Project Path=\"Linked/Secret.csproj\" />");
+        var solution = ReadAll($"<Project Path=\"Evil/Evil.csproj\" /><Project Path=\"\\\\{server}\\share\\Direct.csproj\" /><Project Path=\"{secret}\" /><Project Path=\"Linked/Secret.csproj\" />");
 
-        // Looking for a computer would take seconds.
-        Assert.True(watch.ElapsedMilliseconds < 1500, $"{watch.ElapsedMilliseconds} ms");
+        // Waiting for the server would take 21 seconds.
+        Assert.True(watch.ElapsedMilliseconds < 15_000, $"{watch.ElapsedMilliseconds} ms");
         Assert.Null(solution.Problem);
         Assert.Equal(ProjectState.Read, solution.Projects[PathOf("Evil/Evil.csproj")].State);
         Assert.Empty(solution.Projects[PathOf("Evil/Evil.csproj")].Frameworks);

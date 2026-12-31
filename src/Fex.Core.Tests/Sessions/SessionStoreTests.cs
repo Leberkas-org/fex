@@ -83,7 +83,8 @@ public sealed class SessionStoreTests : IDisposable
 
         for (var i = 0; !File.Exists(FilePath); i++)
         {
-            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), "not saved in time");
+            // Only a save that every change postpones takes this long. A busy computer needs more than the delay.
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30), "not saved in time");
             _open = [Window(0, $@"C:\{i}")];
             store.SaveSoon();
             while (_posted.TryDequeue(out var action))

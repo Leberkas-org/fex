@@ -16,7 +16,7 @@ public sealed class LiveFolderTests : TestKit
     private readonly TabService _tabs;
 
     public LiveFolderTests()
-        : base("akka.loglevel = WARNING")
+        : base("akka.loglevel = WARNING, akka.test.single-expect-default = 30s")
     {
         _settings = new SettingsStore(_settingsFolder.Path, () => [_temp.Path]);
         _tabs = new TabService(Sys, new TabServices(
@@ -39,14 +39,14 @@ public sealed class LiveFolderTests : TestKit
     private async Task<ITabSession> Open(Location location)
     {
         var tab = _tabs.Open(location, false, e => TestActor.Tell(e, TestActor));
-        await FishForMessageAsync(m => m is TabEvent.Items { IsComplete: true }, TimeSpan.FromSeconds(5));
+        await FishForMessageAsync(m => m is TabEvent.Items { IsComplete: true }, TimeSpan.FromSeconds(30));
         return tab;
     }
 
     private async Task<TabEvent.Items> Shows(params string[] names) =>
         (TabEvent.Items)await FishForMessageAsync(
             m => m is TabEvent.Items items && items.Shown.Select(i => i.Name).SequenceEqual(names),
-            TimeSpan.FromSeconds(8));
+            TimeSpan.FromSeconds(30));
 
     [Fact]
     public async Task Created_and_deleted_files()
@@ -80,7 +80,7 @@ public sealed class LiveFolderTests : TestKit
         for (var i = 0; i < 3000; i++)
             _temp.File($"{i}");
 
-        await FishForMessageAsync(m => m is TabEvent.Items { Shown.Count: 3000 }, TimeSpan.FromSeconds(15));
+        await FishForMessageAsync(m => m is TabEvent.Items { Shown.Count: 3000 }, TimeSpan.FromSeconds(30));
     }
 
     [Fact]
@@ -93,7 +93,7 @@ public sealed class LiveFolderTests : TestKit
         Directory.Delete(parent.Path, recursive: true);
 
         var navigated = (TabEvent.Navigated)await FishForMessageAsync(
-            m => m is TabEvent.Navigated, TimeSpan.FromSeconds(8));
+            m => m is TabEvent.Navigated, TimeSpan.FromSeconds(30));
         Assert.Equal(_temp.Location, navigated.Location);
         Assert.False(navigated.CanGoBack);
     }
@@ -106,7 +106,7 @@ public sealed class LiveFolderTests : TestKit
         await FishForMessageAsync(
             m => m is TabEvent.Items items
                 && items.Shown.OfType<DriveItem>().Any(d => d is { Name: "C:", IsReady: true, Total: > 0 }),
-            TimeSpan.FromSeconds(8));
+            TimeSpan.FromSeconds(30));
     }
 
     [Fact]

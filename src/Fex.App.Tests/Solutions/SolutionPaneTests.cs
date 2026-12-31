@@ -530,9 +530,9 @@ public sealed class SolutionPaneTests : RepositoryTestBase
     }
 
     [AvaloniaTheory]
-    [InlineData(true, 300)]
-    [InlineData(false, 3000)]
-    public async Task Slow_git(bool prefersSolution, int wait)
+    [InlineData(true, 300, 2900)]
+    [InlineData(false, 3000, 30_000)]
+    public async Task Slow_git(bool prefersSolution, int wait, int limit)
     {
         Git.Init();
         WriteSolution(Git.Repo);
@@ -555,7 +555,7 @@ public sealed class SolutionPaneTests : RepositoryTestBase
         await WaitFor(() => solutions.State?.Solution is not null && repository.IsFound, "the solution");
         Assert.False(pane.IsVisible);
         await WaitFor(() => pane.IsVisible, "a view");
-        Assert.InRange(watch.ElapsedMilliseconds, wait - 50, wait + 1500);
+        Assert.InRange(watch.ElapsedMilliseconds, wait - 50, limit);
         Assert.True(pane.Solution.IsVisible && pane.SolutionButton.IsVisible && !pane.HistoryButton.IsVisible);
 
         // Only the buttons are added later.

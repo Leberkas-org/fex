@@ -106,7 +106,9 @@ public sealed partial class TaskbarJumpListTests : IDisposable
         // Windows remembers for a while which servers do not answer, so every run asks another one.
         var server = $@"\\198.51.100.{Random.Shared.Next(1, 255)}\share\folder";
         await Write(_list, (FolderLocation)LocationParser.FromPath(server), Folder("a"));
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(3), $"{watch.Elapsed}");
+
+        // Waiting for the server would take 21 seconds.
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(15), $"{watch.Elapsed}");
         Assert.Equal("a", Stored());
     }
 

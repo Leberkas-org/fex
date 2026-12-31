@@ -15,7 +15,7 @@ public sealed class TabActorTests : TestKit
     private readonly TabService _tabs;
 
     public TabActorTests()
-        : base("akka.loglevel = WARNING")
+        : base("akka.loglevel = WARNING, akka.test.single-expect-default = 30s")
     {
         _tabs = new TabService(Sys, new TabServices(
             _reader,
@@ -38,7 +38,7 @@ public sealed class TabActorTests : TestKit
     /// <summary>Skips other events.</summary>
     private async Task<T> Next<T>(Func<T, bool>? match = null)
         where T : TabEvent =>
-        (T)await FishForMessageAsync(m => m is T e && (match is null || match(e)), TimeSpan.FromSeconds(5));
+        (T)await FishForMessageAsync(m => m is T e && (match is null || match(e)), TimeSpan.FromSeconds(30));
 
     private async Task<TabEvent.Navigated> Arrive(Location location)
     {

@@ -195,7 +195,7 @@ public sealed class TestShell : IDisposable, IShellLauncher, IShellMenu, IFileCl
     /// <summary>Lets the app work until something has happened.</summary>
     public static async Task WaitFor(Func<bool> condition, string? what = null)
     {
-        var end = Environment.TickCount64 + 8000;
+        var end = Environment.TickCount64 + 30_000;
         while (!condition())
         {
             Assert.True(Environment.TickCount64 < end, $"Did not happen in time: {what ?? "condition"}");

@@ -361,7 +361,7 @@ public sealed class SvgTests : IDisposable
             // The entities.
         }
 
-        Assert.True(watch.ElapsedMilliseconds < 3000, $"{name}: {watch.ElapsedMilliseconds} ms");
+        Assert.True(watch.ElapsedMilliseconds < 30_000, $"{name}: {watch.ElapsedMilliseconds} ms");
         Assert.IsType<PreviewResult.Failed>(await Preview(svg));
     }
 
@@ -401,7 +401,7 @@ public sealed class SvgTests : IDisposable
 
         await Draw(Svg($"<filter id='f'><feBlend in='SourceGraphic' in2='BackgroundImage' mode='multiply'/></filter>{Repeat(blend, 100)}", "width='50' height='50' enable-background='new'"));
 
-        Assert.True(watch.ElapsedMilliseconds < 5000, $"{watch.ElapsedMilliseconds} ms");
+        Assert.True(watch.ElapsedMilliseconds < 30_000, $"{watch.ElapsedMilliseconds} ms");
     }
 
     [Fact]

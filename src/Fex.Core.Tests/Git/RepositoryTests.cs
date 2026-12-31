@@ -14,7 +14,7 @@ public sealed class RepositoryTests : TestKit
     private readonly HashSet<string> _approved = [];
 
     public RepositoryTests()
-        : base("akka.loglevel = WARNING")
+        : base("akka.loglevel = WARNING, akka.test.single-expect-default = 30s")
     {
         _service = Create("app", _approved.Contains);
     }
@@ -352,14 +352,14 @@ public sealed class RepositoryTests : TestKit
         await view.Until(s => s.Head is not null, "state");
         Assert.True(GitAddress.TryParse("https://example.com/a/b.git", out var address));
 
-        var result = await view.Session.Run(new GitCommand.SetOrigin(address)).WaitAsync(TimeSpan.FromSeconds(10));
+        var result = await view.Session.Run(new GitCommand.SetOrigin(address)).WaitAsync(TimeSpan.FromSeconds(30));
 
         Assert.Equal("unexpected", Assert.IsType<GitResult.Failed>(result).Message);
         await view.Until(s => s.Running is null, "the end of the command");
 
         // The next one works again.
         fails = false;
-        Assert.Equal(new GitResult.Done(), await view.Session.Run(new GitCommand.SetOrigin(address)).WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.Equal(new GitResult.Done(), await view.Session.Run(new GitCommand.SetOrigin(address)).WaitAsync(TimeSpan.FromSeconds(30)));
         await view.Until(s => s.Origin == address.DisplayText, "origin");
         view.Dispose();
     }

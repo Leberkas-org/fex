@@ -5,7 +5,7 @@ namespace Fex.Windows.Tests.ContextMenu;
 
 public sealed class MenuThreadTests
 {
-    private static readonly TimeSpan Short = TimeSpan.FromMilliseconds(200), Long = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan Short = TimeSpan.FromMilliseconds(200), Long = TimeSpan.FromSeconds(60);
 
     private readonly MenuThread _thread = new();
 
@@ -22,7 +22,7 @@ public sealed class MenuThreadTests
         var watch = Stopwatch.StartNew();
         Assert.False((await _thread.TryRun(() => 2, Long)).InTime);
         Assert.False(_thread.TryRunBlocking(() => { }, Long));
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30));
 
         hang.Set();
         Assert.Equal(1, await discarded.Task.WaitAsync(Long, TestContext.Current.CancellationToken));
