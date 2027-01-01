@@ -35,6 +35,9 @@ public sealed class TabStrip : Panel
         AutomationProperties.SetName(this, "Tabs");
         AutomationProperties.SetControlTypeOverride(this, Avalonia.Automation.Peers.AutomationControlType.Tab);
 
+        // Panels and borders are hidden from screen readers otherwise.
+        AutomationProperties.SetAccessibilityView(this, AccessibilityView.Content);
+
         _newTab = Ui.IconButton("\uE710", "New tab (Ctrl+T)", newTab, 32);
         _marker = new Border { Width = 3, CornerRadius = new CornerRadius(1.5), IsVisible = false, IsHitTestVisible = false }
             .Themed(Border.BackgroundProperty, "Accent");
@@ -198,6 +201,7 @@ internal sealed class TabItemView : Border
         Child = new DockPanel { Children = { _icon, close, _title } };
 
         AutomationProperties.SetControlTypeOverride(this, Avalonia.Automation.Peers.AutomationControlType.TabItem);
+        AutomationProperties.SetAccessibilityView(this, AccessibilityView.Content);
         DragDrop.SetAllowDrop(this, true);
         tab.StateChanged += Update;
         Update();
