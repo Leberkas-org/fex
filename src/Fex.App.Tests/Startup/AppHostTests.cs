@@ -129,7 +129,11 @@ public sealed class AppHostTests : IDisposable
         using (var picture = new RenderTargetBitmap(new PixelSize(20, 20)))
         using (var context = picture.CreateDrawingContext())
             services.GetRequiredService<Portraits>().Draw(context, "A", "a@example.com", new Point(10, 10), 8, Brushes.White);
-        services.GetRequiredService<AppUpdates>().Start();
+        var updates = services.GetRequiredService<AppUpdates>();
+        updates.Start();
+
+        // A search is left out while this one is still running.
+        await updates.FirstLook.WaitAsync(TimeSpan.FromSeconds(10));
         clock.Advance(AppUpdates.FirstSearch);
         var clones = services.GetRequiredService<Clones>();
         Assert.True(GitAddress.TryParse($"http://localhost:{((System.Net.IPEndPoint)server.LocalEndpoint).Port}/a.git", out var address));
