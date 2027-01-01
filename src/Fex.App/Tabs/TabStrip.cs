@@ -5,9 +5,11 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Fex.App.Appearance;
+using Fex.App.Claude;
 using Fex.App.Files;
 using Fex.App.Navigation;
 using Fex.App.Windows;
+using Fex.Core.Claude;
 
 namespace Fex.App.Tabs;
 
@@ -25,12 +27,15 @@ public sealed class TabStrip : Panel
     private TabDrag? _drag;
     private int? _markerIndex;
 
-    public TabStrip(WindowManager windows, ImageCache images, TabCollection tabs, Action newTab, Action<TabViewModel> close)
+    /// <param name="claudeState">Of the sessions that belong to a tab, or null.</param>
+    public TabStrip(
+        WindowManager windows, ImageCache images, TabCollection tabs, Action newTab, Action<TabViewModel> close, Func<TabViewModel, ClaudeState?> claudeState)
     {
         _windows = windows;
         _images = images;
         _tabs = tabs;
         CloseTab = close;
+        ClaudeStateOf = claudeState;
         Height = StripHeight;
         AutomationProperties.SetName(this, "Tabs");
         AutomationProperties.SetControlTypeOverride(this, Avalonia.Automation.Peers.AutomationControlType.Tab);
@@ -47,6 +52,15 @@ public sealed class TabStrip : Panel
     }
 
     internal Action<TabViewModel> CloseTab { get; }
+
+    internal Func<TabViewModel, ClaudeState?> ClaudeStateOf { get; }
+
+    /// <summary>The sessions of Claude Code have changed.</summary>
+    public void UpdateMarks()
+    {
+        foreach (var view in Children.OfType<TabItemView>())
+            view.Update();
+    }
 
     internal IEnumerable<TabItemView> Items => Children.OfType<TabItemView>().OrderBy(v => _tabs.IndexOf(v.Tab));
 
@@ -174,6 +188,7 @@ internal sealed class TabItemView : Border
     private readonly TabStrip _strip;
     private readonly ContentControl _icon = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _title;
+    private readonly ClaudeMark _mark = new() { Margin = new Thickness(2, 0) };
     private bool _isActive;
     private bool _hasOpened;
 
@@ -198,7 +213,8 @@ internal sealed class TabItemView : Border
         ((TextBlock)close.Content!).FontSize = 10;
         DockPanel.SetDock(_icon, Dock.Left);
         DockPanel.SetDock(close, Dock.Right);
-        Child = new DockPanel { Children = { _icon, close, _title } };
+        DockPanel.SetDock(_mark, Dock.Right);
+        Child = new DockPanel { Children = { _icon, close, _mark, _title } };
 
         AutomationProperties.SetControlTypeOverride(this, Avalonia.Automation.Peers.AutomationControlType.TabItem);
         AutomationProperties.SetAccessibilityView(this, AccessibilityView.Content);
@@ -219,18 +235,23 @@ internal sealed class TabItemView : Border
         }
     }
 
+    internal ClaudeState? Mark => _mark.State;
+
     public void Detach() => Tab.StateChanged -= Update;
 
-    private void Update()
+    internal void Update()
     {
         var name = Tab.Location.DisplayName;
-        if (_title.Text == name && _hasOpened == Tab.HasOpened)
+        var state = _strip.ClaudeStateOf(Tab);
+        if (_title.Text == name && _hasOpened == Tab.HasOpened && _mark.State == state)
             return;
+        _mark.State = state;
         _title.Text = name;
         _hasOpened = Tab.HasOpened;
         _icon.Content = new ItemIcon(_images, AddressBar.IconItem(Tab.Location, _hasOpened));
-        ToolTip.SetTip(this, Tab.Location.Address);
-        AutomationProperties.SetName(this, name);
+        var claude = state is { } shown ? $"Claude: {ClaudeMark.NameOf(shown)}" : null;
+        ToolTip.SetTip(this, claude is null ? Tab.Location.Address : $"{Tab.Location.Address}\n{claude}");
+        AutomationProperties.SetName(this, claude is null ? name : $"{name}, {claude}");
     }
 
     private void ShowBackground(bool hover)

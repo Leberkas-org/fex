@@ -37,7 +37,7 @@ public sealed class StatusBarOptionsTests : IDisposable
         var changed = new StatusBarOptions
         {
             IsPowerline = false, Style = StatusBarStyle.Subtle, BranchPlace = BranchPlace.Both, HasRemoteButtons = false, ShowSelection = false,
-            ShowSync = false, ShowChanges = false, ShowOperation = false, ShowProgress = false, ShowFreeSpace = false,
+            ShowSync = false, ShowChanges = false, ShowOperation = false, ShowProgress = false, ShowFreeSpace = false, ShowSessions = false,
         };
 
         // A new option must be added above.

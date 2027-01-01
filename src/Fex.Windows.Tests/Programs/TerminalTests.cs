@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.Text;
+using System.Text.Json;
 using Fex.Core.Programs;
 using Fex.Core.Tests;
+using Fex.Windows.Claude;
 using Fex.Windows.Programs;
 
 namespace Fex.Windows.Tests.Programs;
@@ -164,6 +166,53 @@ public sealed class TerminalTests : IDisposable
         Assert.True(File.Exists(session), output);
         Assert.Contains("some problem", output, StringComparison.Ordinal);
         Assert.Equal(folder, await File.ReadAllTextAsync(typed));
+    }
+
+    /// <summary>
+    /// A stand-in for Claude Code that writes down its arguments. It lists an old session in the folder, a new one there and a
+    /// newer one elsewhere.
+    /// </summary>
+    private ConsolePrograms WithClaude(ConsolePrograms programs, string folder, int startResult)
+    {
+        var later = DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeMilliseconds();
+        var sessions = new[] { ("old", folder, 1L), ("new", folder, later), ("other", @"C:\", later + 1) }
+            .Select(s => new { id = s.Item1, cwd = s.Item2, startedAt = s.Item3, kind = "background" });
+        var list = _temp.File("list.json", JsonSerializer.Serialize(sessions));
+        var log = Path.Combine(_temp.Path, "log");
+        return programs with
+        {
+            ClaudeCode = _temp.File("claude.cmd", $"@echo %*>> \"{log}\"\r\n@if %1==agents type \"{list}\"\r\n@if %1==--bg exit /b {startResult}\r\n@exit /b 0\r\n"),
+        };
+    }
+
+    [Theory]
+    [MemberData(nameof(Names))]
+    public async Task New_session_is_started_in_the_folder_and_shown(string name)
+    {
+        var folder = _temp.Folder(name).Path;
+        var typed = Path.Combine(_temp.Path, "typed");
+        var settings = new SessionSettings(_temp.Path, "data");
+        var terminal = new Terminal(settings);
+        var programs = WithClaude(terminal.Find(), folder, startResult: 0);
+        var output = await RunAndType(terminal.PrepareNewSession(programs, folder), typed);
+        Assert.Equal(folder, await File.ReadAllTextAsync(typed));
+        var log = Path.Combine(_temp.Path, "log");
+        Assert.True(File.Exists(log), output);
+        Assert.Equal([$"--bg --settings {settings.FilePath}", "agents --json", "attach new"], (await File.ReadAllLinesAsync(log)).Select(l => l.Replace("\"", "").Trim()));
+
+        File.Delete(log);
+        await RunAndType(terminal.PrepareSession(programs, folder, "5a-b"), typed);
+        Assert.Equal("attach 5a-b", (await File.ReadAllTextAsync(log)).Trim());
+    }
+
+    [Fact]
+    public async Task Session_that_does_not_start_is_not_shown()
+    {
+        var typed = Path.Combine(_temp.Path, "typed");
+        var terminal = new Terminal(new SessionSettings(_temp.Path, "data"));
+        await RunAndType(terminal.PrepareNewSession(WithClaude(terminal.Find(), _temp.Path, startResult: 1), _temp.Path), typed);
+        Assert.StartsWith("--bg", Assert.Single(await File.ReadAllLinesAsync(Path.Combine(_temp.Path, "log"))), StringComparison.Ordinal);
+        Assert.True(File.Exists(typed));
     }
 
     [Theory]

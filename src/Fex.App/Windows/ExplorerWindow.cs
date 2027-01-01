@@ -10,6 +10,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Fex.App.Appearance;
+using Fex.App.Claude;
 using Fex.App.Files;
 using Fex.App.Git;
 using Fex.App.Navigation;
@@ -74,7 +75,7 @@ public sealed class ExplorerWindow : Window
     /// <param name="post">Runs an action on the UI thread.</param>
     public ExplorerWindow(
         FilesFeature files, NavigationFeature navigation, TabOpener opener, GitFeature git, PreviewService previews, ProgramsFeature programs,
-        SettingsFeature settingsFeature, StatusBarFeature status, SolutionFeature solutions, AppUpdates updates, WindowManager windows, Action<Action> post)
+        SettingsFeature settingsFeature, StatusBarFeature status, SolutionFeature solutions, ClaudeFeature claude, AppUpdates updates, WindowManager windows, Action<Action> post)
     {
         _filesFeature = files;
         _programs = programs;
@@ -103,7 +104,8 @@ public sealed class ExplorerWindow : Window
         this.Themed(BackgroundProperty, "Window").Themed(ForegroundProperty, "Text");
 
         Tabs = new TabCollection();
-        Strip = new TabStrip(windows, files.Images, Tabs, () => Execute(AppCommand.NewTab), CloseTab);
+        Claude = new WindowSessions(claude, programs, opener, this, post);
+        Strip = new TabStrip(windows, files.Images, Tabs, () => Execute(AppCommand.NewTab), CloseTab, Claude.StateOf);
         _files = new FileListPane(new FileListView(files.Images, _settings, files.TypeNames));
         Files = new FileCommands(files, programs, _settings, opener, this, List);
         _address = new AddressBar(files, navigation.Subfolders);
@@ -144,6 +146,8 @@ public sealed class ExplorerWindow : Window
         Tabs.Changed += CloseSettings;
         _settings.Changed += OnSettingsChanged;
         Repository.Changed += UpdateSelection;
+        Tabs.Changed += Claude.ForgetTabs;
+        Claude.Changed += UpdateSessions;
         programs.Search.Changed += UpdatePrograms;
         updates.Changed += _commands.UpdateRestart;
         ConnectList();
@@ -196,6 +200,8 @@ public sealed class ExplorerWindow : Window
     internal PreviewPane Preview { get; }
 
     internal RepositoryModel Repository { get; }
+
+    public WindowSessions Claude { get; }
 
     public RepositoryCommands Git { get; }
 
@@ -523,6 +529,12 @@ public sealed class ExplorerWindow : Window
     private void UpdatePrograms()
     {
         Preview.UpdateRunner();
+        UpdateSelection();
+    }
+
+    private void UpdateSessions()
+    {
+        Strip.UpdateMarks();
         UpdateSelection();
     }
 
@@ -1040,6 +1052,8 @@ public sealed class ExplorerWindow : Window
         _programs.Search.Changed -= UpdatePrograms;
         _updates.Changed -= _commands.UpdateRestart;
         Preview.Dispose();
+        Claude.Changed -= UpdateSessions;
+        Claude.Close();
         _statusBar.Close();
         _activities.Close();
         Repository.Dispose();

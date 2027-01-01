@@ -117,40 +117,4 @@ public sealed class FreeSpaceTests : IDisposable
         Step();
         Assert.Equal(2, _reads.Count);
     }
-
-    private sealed class SteppedTime : TimeProvider
-    {
-        private readonly List<Entry> _entries = [];
-        private TimeSpan _now;
-
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
-        {
-            var entry = new Entry(this, _now + dueTime, () => callback(state));
-            _entries.Add(entry);
-            return entry;
-        }
-
-        public void Advance(TimeSpan time)
-        {
-            _now += time;
-            foreach (var entry in _entries.Where(e => e.Due <= _now).ToList())
-            {
-                _entries.Remove(entry);
-                entry.Tick();
-            }
-        }
-
-        private sealed record Entry(SteppedTime Time, TimeSpan Due, Action Tick) : ITimer
-        {
-            public bool Change(TimeSpan dueTime, TimeSpan period) => throw new NotSupportedException();
-
-            public void Dispose() => Time._entries.Remove(this);
-
-            public ValueTask DisposeAsync()
-            {
-                Dispose();
-                return default;
-            }
-        }
-    }
 }

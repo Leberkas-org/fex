@@ -21,6 +21,9 @@ public sealed class WindowManager(Func<ExplorerWindow> create, TabOpener opener,
 
     public event Action? LastClosed;
 
+    /// <summary>A window has become active or is no longer, or was closed.</summary>
+    public event Action? ActivityChanged;
+
     /// <summary>What a start of the app does, whether it is the first one or not.</summary>
     /// <returns>The window in front.</returns>
     public ExplorerWindow Launch(IReadOnlyList<string> arguments)
@@ -127,7 +130,9 @@ public sealed class WindowManager(Func<ExplorerWindow> create, TabOpener opener,
             if (_windows.Remove(window))
                 _windows.Insert(0, window);
             session.SaveSoon();
+            ActivityChanged?.Invoke();
         };
+        window.Deactivated += (_, _) => ActivityChanged?.Invoke();
         window.Tabs.Changed += session.SaveSoon;
         window.Tabs.ActiveChanged += session.SaveSoon;
         window.PlacementChanged += session.SaveSoon;
@@ -138,6 +143,7 @@ public sealed class WindowManager(Func<ExplorerWindow> create, TabOpener opener,
                 session.Freeze();
             _windows.Remove(window);
             session.SaveSoon();
+            ActivityChanged?.Invoke();
             if (_windows.Count == 0)
                 LastClosed?.Invoke();
         };

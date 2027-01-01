@@ -4,6 +4,7 @@ using Fex.App.Startup;
 using Fex.App.Tabs;
 using Fex.App.Updates;
 using Fex.App.Windows;
+using Fex.Core.Claude;
 using Fex.Core.ContextMenu;
 using Fex.Core.Files;
 using Fex.Core.Git;
@@ -26,7 +27,7 @@ namespace Fex.App.Tests;
 /// reach the user: no menus, no started programs, and a clipboard of its own.
 /// </summary>
 public sealed class TestShell : IDisposable, IShellLauncher, IShellMenu, IFileClipboard, IFileDragSource, IFileOperationRunner,
-    IExternalEditor, ITerminal
+    IExternalEditor, ITerminal, IClaudeCode
 {
     private readonly TempFolder _settingsFolder = new();
     private readonly TestAreaGuard _runner;
@@ -57,6 +58,7 @@ public sealed class TestShell : IDisposable, IShellLauncher, IShellMenu, IFileCl
             services.AddSingleton<IFileOperationRunner>(shell);
             services.AddSingleton<IExternalEditor>(shell);
             services.AddSingleton<ITerminal>(shell);
+            services.AddSingleton<IClaudeCode>(shell);
             if (shell.Updater is not null)
                 services.AddSingleton(shell.Updater);
             services.AddSingleton<TimeProvider>(shell.Clock);
@@ -122,6 +124,35 @@ public sealed class TestShell : IDisposable, IShellLauncher, IShellMenu, IFileCl
     Task<string?> ITerminal.OpenPowerShell(ConsolePrograms programs, string folder) => StartIn("PowerShell", folder);
 
     Task<string?> ITerminal.StartClaudeCode(ConsolePrograms programs, string folder) => StartIn("Claude Code", folder);
+
+    Task<string?> ITerminal.StartClaudeSession(ConsolePrograms programs, string folder) => StartIn("Claude session", folder);
+
+    Task<string?> ITerminal.OpenClaudeSession(ConsolePrograms programs, string folder, string id) => StartIn($"Claude session {id}", folder);
+
+    /// <summary>What Claude Code prints about its sessions. Null if it has no background sessions.</summary>
+    public volatile string? ClaudeList;
+
+    /// <summary>What a request waits for.</summary>
+    public Task ClaudeDelay { get; set; } = Task.CompletedTask;
+
+    public int ClaudeRequests;
+
+    public List<string> ClaudeStopped { get; } = [];
+
+    public string? ClaudeError { get; set; }
+
+    async Task<string?> IClaudeCode.List(string program, CancellationToken cancel)
+    {
+        Interlocked.Increment(ref ClaudeRequests);
+        await ClaudeDelay;
+        return ClaudeList;
+    }
+
+    Task<string?> IClaudeCode.Stop(string program, string id)
+    {
+        ClaudeStopped.Add(id);
+        return Task.FromResult(ClaudeError);
+    }
 
     Task<string?> ITerminal.Run(ConsolePrograms programs, string script) => StartIn(programs.RunnerOf(script)!, script);
 

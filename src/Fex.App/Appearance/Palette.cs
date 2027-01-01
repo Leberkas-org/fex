@@ -56,14 +56,22 @@ public sealed partial class Palette
     /// <param name="Subtle">Text on <see cref="Bar"/>.</param>
     public sealed record SegmentBrushes(IBrush Background, IBrush Text, IBrush Subtle);
 
-    private SegmentBrushes _calm = null!, _selection = null!, _branch = null!, _sync = null!, _running = null!, _changes = null!, _operation = null!, _conflicts = null!;
+    private SegmentBrushes _calm = null!, _selection = null!, _branch = null!, _sync = null!, _running = null!, _changes = null!, _operation = null!, _conflicts = null!, _sessions = null!, _urgentSessions = null!;
 
     /// <summary>The part of a progress that is done. The text on it is that of the segment.</summary>
     public IBrush SegmentProgress { get; private set; } = Brushes.Teal;
 
-    /// <summary>In the status bar, teal is git, cream are changes, orange is unfinished and red needs the user.</summary>
-    public SegmentBrushes Segment(SegmentKind kind) => kind switch
+    /// <summary>Marks of sessions that are at work or need the user.</summary>
+    public IBrush Claude { get; private set; } = Brushes.Purple;
+
+    /// <summary>Mark of a session that has finished.</summary>
+    public IBrush Finished { get; private set; } = Brushes.Green;
+
+    /// <summary>In the status bar, teal is git, cream are changes, orange is unfinished, red needs the user and violet is Claude.</summary>
+    /// <param name="isUrgent">A session needs the user.</param>
+    public SegmentBrushes Segment(SegmentKind kind, bool isUrgent = false) => kind switch
     {
+        SegmentKind.Sessions => isUrgent ? _urgentSessions : _sessions,
         SegmentKind.Selection => _selection,
         SegmentKind.Conflicts => _conflicts,
         SegmentKind.Operation => _operation,
@@ -86,6 +94,13 @@ public sealed partial class Palette
         _changes = new(Brush(changes), Brush(changesText), warm);
         _operation = new(Brush(0xFFFF6B3B), Brush(0xFF2B0D00), warm);
         _conflicts = new(Brush(0xFFC42B1C), Brushes.White, Error);
+    }
+
+    private void SetClaude(uint mark, uint pale, uint paleText, uint finished)
+    {
+        (Claude, Finished) = (Brush(mark), Brush(finished));
+        _sessions = new(Brush(pale), Brush(paleText), Claude);
+        _urgentSessions = new(Brush(0xFF5B3CC4), Brushes.White, Claude);
     }
 
     /// <summary>For source code, in the order of <see cref="CodeStyle"/>.</summary>
@@ -151,6 +166,7 @@ public sealed partial class Palette
             Brush(0xFF1B6B85), Brush(0xFF74531F), Brush(0xFF800000), Brush(0xFF0451A5),
         ];
         SetSegments(0xFFDDE1E7, 0xFFC6DCF0, 0xFF10304D, 0xFFFFDFBD, 0xFF4A2300, git: 0xFF0D6B5E, orange: 0xFFA83C10);
+        SetClaude(0xFF5B3CC4, pale: 0xFFDCD3F5, paleText: 0xFF2E1C66, finished: 0xFF1F6B32);
         AccentText = TextOn(accent);
     }
 
@@ -178,6 +194,7 @@ public sealed partial class Palette
             Brush(0xFF4EC9B0), Brush(0xFFDCDCAA), Brush(0xFF6CB0EA), Brush(0xFF9CDCFE),
         ];
         SetSegments(0xFF454A51, 0xFF24567F, 0xFFFFFFFF, 0xFFFFF1E0, 0xFF3D1D00, git: 0xFF5FD0BA, orange: 0xFFFF9A73);
+        SetClaude(0xFFB9A4FF, pale: 0xFF3D3066, paleText: 0xFFFFFFFF, finished: 0xFF7FD494);
         AccentText = TextOn(accent);
     }
 
@@ -194,7 +211,8 @@ public sealed partial class Palette
         _code = [];
         Error = Text;
         Link = System(hotlight);
-        _calm = _selection = _branch = _sync = _running = _changes = _operation = _conflicts = new(Bar, Text, Text);
+        _calm = _selection = _branch = _sync = _running = _changes = _operation = _conflicts = _sessions = _urgentSessions = new(Bar, Text, Text);
+        Claude = Finished = Text;
         SegmentProgress = Text;
     }
 

@@ -113,6 +113,9 @@ public sealed class PictureTests
         StatusBarState[] states =
         [
             state with { Repository = null },
+            state with { Sessions = new(1, 1, 2) },
+            state with { Sessions = new(0, 1, 2) },
+            state with { Sessions = new(0, 0, 2), Repository = null },
             state with { Selected = 3, SelectedSize = "48.2 KB", Repository = cart with { Changes = [.. changes.Skip(2)] } },
             state with { Repository = cart with { Operation = GitOperation.Merge } },
             state with { Activities = [new Activity("Pulling", "Receiving objects:  55% (11/20)", null)] },
@@ -278,6 +281,36 @@ public sealed class PictureTests
         await Save(window, $"solution-{theme}-{width}");
         window.Pane.Solution.Search.Text = "avalonia";
         await Save(window, $"solution-search-{theme}-{width}");
+        Palette.Current.Apply(new PlatformColorValues());
+    }
+
+    [AvaloniaTheory]
+    [InlineData("light", 1100)]
+    [InlineData("dark", 1100)]
+    [InlineData("contrast", 1100)]
+    [InlineData("light", 480)]
+    public async Task ClaudeSessions(string theme, double width)
+    {
+        using var shell = new TestShell { Programs = new("powershell.exe", @"C:\npm\claude.cmd") };
+        var sub = shell.Temp.Folder("webshop");
+        var here = System.Text.Json.JsonSerializer.Serialize(shell.Temp.Path);
+        shell.ClaudeList = $$"""
+            [{"pid":1,"id":"a1","cwd":{{here}},"kind":"background","name":"Fix the failing cart tests","status":"waiting","state":"blocked","waitingFor":"permission prompt"},
+             {"pid":1,"id":"a2","cwd":{{here}},"kind":"background","name":"Update the docs for the release","status":"busy","state":"working"},
+             {"pid":1,"id":"a3","cwd":{{System.Text.Json.JsonSerializer.Serialize(sub.Path)}},"kind":"background","name":"Rename the columns","status":"idle","state":"done"},
+             {"pid":1,"sessionId":"s4","cwd":"Q:\\other","kind":"interactive","name":"Look into the slow start of the application","status":"idle"},
+             {"id":"a5","cwd":"Q:\\other","kind":"background","name":"Old","state":"stopped"}]
+            """;
+        Palette.Current.Apply(Theme(theme));
+        var window = await shell.Open();
+        (window.Width, window.Height) = (width, 640);
+        window.Tabs.Add(shell.Services.OpenTab(sub), activate: false);
+        window.Activate();
+        await TestShell.WaitFor(() => window.CommandBar.Sessions.IsVisible, "the sessions");
+        window.UpdateLayout();
+        window.Click(window.CenterOf(window.CommandBar.Sessions));
+        await TestShell.WaitFor(() => window.Claude.List is not null, "the list");
+        await Save(window, $"claude-{theme}-{width}");
         Palette.Current.Apply(new PlatformColorValues());
     }
 

@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Text.RegularExpressions;
 using Fex.Core.Programs;
+using Fex.Windows.Claude;
 using Microsoft.Win32;
 
 namespace Fex.Windows.Programs;
@@ -12,15 +13,28 @@ namespace Fex.Windows.Programs;
 /// </summary>
 /// <param name="readEnvironment">The variables for started programs. Programs are searched in their PATH.</param>
 /// <param name="readGitFolder">Where Git for Windows is installed, or null.</param>
-public sealed partial class Terminal(Func<IReadOnlyDictionary<string, string>> readEnvironment, Func<string?> readGitFolder) : ITerminal
+/// <param name="sessionSettings">For new sessions of Claude Code in the background. Without it, none can be started.</param>
+public sealed partial class Terminal(
+    Func<IReadOnlyDictionary<string, string>> readEnvironment, Func<string?> readGitFolder, SessionSettings? sessionSettings = null) : ITerminal
 {
-    private const string Folder = "FEX_FOLDER", Script = "FEX_SCRIPT", Program = "FEX_PROGRAM", Command = "FEX_RUN";
+    private const string Folder = "FEX_FOLDER", Script = "FEX_SCRIPT", Program = "FEX_PROGRAM", Command = "FEX_RUN",
+        Settings = "FEX_SETTINGS", Session = "FEX_SESSION";
 
     // As a working directory, Windows PowerShell would not accept a folder with brackets in its name.
     private const string GoToFolder = $"Set-Location -LiteralPath $env:{Folder}";
 
-    public Terminal()
-        : this(UserEnvironment.Read, ReadGitFolder)
+    /// <summary>
+    /// Claude Code chooses the id of a session and prints it, but without a terminal for its output it could not ask whether the
+    /// user trusts the folder. So the new session is looked up afterwards. PowerShell can misread other than English letters in
+    /// its folder, and then the newest one counts.
+    /// </summary>
+    private const string StartSession = $"{GoToFolder}; $t = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds(); & $env:{Program} --bg --settings $env:{Settings}; "
+        + $"if ($LASTEXITCODE -eq 0) {{ $s = (& $env:{Program} agents --json | Out-String | ConvertFrom-Json) | ForEach-Object {{ $_ }} "
+        + "| Where-Object { $_.kind -eq 'background' -and $_.startedAt -ge $t } "
+        + $"| Sort-Object {{ $_.cwd -eq $env:{Folder} }}, startedAt | Select-Object -Last 1; if ($s) {{ & $env:{Program} attach $s.id }} }}";
+
+    public Terminal(SessionSettings? sessionSettings = null)
+        : this(UserEnvironment.Read, ReadGitFolder, sessionSettings)
     {
     }
 
@@ -65,13 +79,36 @@ public sealed partial class Terminal(Func<IReadOnlyDictionary<string, string>> r
 
     public Task<string?> StartClaudeCode(ConsolePrograms programs, string folder) => Start(() => PrepareClaudeCode(programs, folder));
 
+    public Task<string?> StartClaudeSession(ConsolePrograms programs, string folder) => Start(() => PrepareNewSession(programs, folder));
+
+    public Task<string?> OpenClaudeSession(ConsolePrograms programs, string folder, string id) => Start(() => PrepareSession(programs, folder, id));
+
     public Task<string?> Run(ConsolePrograms programs, string script) => Start(() => PrepareScript(programs, script));
 
     internal ProcessStartInfo PreparePowerShell(ConsolePrograms programs, string folder) => PowerShell(programs, folder, GoToFolder);
 
-    internal ProcessStartInfo PrepareClaudeCode(ConsolePrograms programs, string folder)
+    internal ProcessStartInfo PrepareClaudeCode(ConsolePrograms programs, string folder) =>
+        ClaudeCode(programs, folder, $"{GoToFolder}; & $env:{Program}");
+
+    internal ProcessStartInfo PrepareNewSession(ConsolePrograms programs, string folder)
     {
-        var start = PowerShell(programs, folder, $"{GoToFolder}; & $env:{Program}");
+        var start = ClaudeCode(programs, folder, StartSession);
+        var settings = sessionSettings ?? throw new InvalidOperationException("There are no settings for sessions.");
+        settings.Write();
+        start.Environment[Settings] = settings.FilePath;
+        return start;
+    }
+
+    internal ProcessStartInfo PrepareSession(ConsolePrograms programs, string folder, string id)
+    {
+        var start = ClaudeCode(programs, folder, $"{GoToFolder}; & $env:{Program} attach $env:{Session}");
+        start.Environment[Session] = id;
+        return start;
+    }
+
+    private ProcessStartInfo ClaudeCode(ConsolePrograms programs, string folder, string command)
+    {
+        var start = PowerShell(programs, folder, command);
         start.Environment[Program] = programs.ClaudeCode ?? throw new FileNotFoundException("Claude Code is not installed.");
         return start;
     }
@@ -154,7 +191,7 @@ public sealed partial class Terminal(Func<IReadOnlyDictionary<string, string>> r
             Process.Start(prepare())?.Dispose();
             return null;
         }
-        catch (Exception e) when (e is Win32Exception or IOException or InvalidOperationException or NotSupportedException)
+        catch (Exception e) when (e is Win32Exception or IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
         {
             return e is Win32Exception { NativeErrorCode: > 0 and var code } ? new Win32Exception(code).Message : e.Message;
         }

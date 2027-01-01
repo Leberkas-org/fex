@@ -5,6 +5,8 @@ using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Rendering;
 using Fex.App.Appearance;
+using Fex.App.Claude;
+using Fex.Core.Claude;
 using Fex.Core.StatusBar;
 
 namespace Fex.App.StatusBar;
@@ -176,7 +178,7 @@ internal sealed class SegmentButton : Button, ICustomHitTest
             return;
         var palette = Palette.Current;
         var size = Bounds.Size;
-        var colors = palette.Segment(Kind);
+        var colors = palette.Segment(Kind, segment.Claude == ClaudeState.NeedsUser);
         var text = _look == SegmentLook.Plain ? colors.Subtle : colors.Text;
         var shape = Shape(size);
         if (_look == SegmentLook.Arrows)
@@ -249,6 +251,7 @@ internal sealed class SegmentButton : Button, ICustomHitTest
         SegmentKind.Changes => PenIcon,
         SegmentKind.Conflicts => WarningIcon,
         SegmentKind.FreeSpace => DiskIcon,
+        SegmentKind.Sessions => ClaudeMark.ShapeOf(segment.Claude ?? ClaudeState.Ready),
         _ => null,
     };
 

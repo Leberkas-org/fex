@@ -11,7 +11,7 @@ namespace Fex.App.StatusBar;
 internal sealed class SegmentPanel : Panel
 {
     /// <summary>What matters least goes first.</summary>
-    private static readonly SegmentKind[] Dropped = [SegmentKind.FreeSpace, SegmentKind.Selection, SegmentKind.Operation, SegmentKind.Sync];
+    private static readonly SegmentKind[] Dropped = [SegmentKind.FreeSpace, SegmentKind.Selection, SegmentKind.Operation, SegmentKind.Sync, SegmentKind.Sessions];
 
     private static readonly SegmentKind[] Shortened = [SegmentKind.Branch, SegmentKind.Progress, SegmentKind.Items];
 

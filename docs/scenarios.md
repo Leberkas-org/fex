@@ -557,3 +557,46 @@ App means the check `jump-list`. It starts the published app with the arguments 
 | Copy without setup | The published app wrote its list; Test: `Program_without_an_id_leaves_it_to_windows` |  |
 | Test profile | Test: `Only_a_test_profile_has_none`, `Copy_for_testing_changes_nothing`; App |  |
 | Uninstall | Test: `Writes_replaces_empties_and_deletes`, `Uninstalling_runs_every_step` | With an installed copy |
+
+## claude-sessions, and what changed with it
+
+App means the check `claude`: the published app on the invisible desktop, and a real background session of Claude Code 2.1.358 in a
+temporary folder. By hand means the exact command of the terminal window, run in an invisible console with the real Claude Code. The
+button and "Open" were not pressed in the published app, because Windows Terminal would have appeared on the user's screen.
+
+| Scenario | Passed | Open |
+|---|---|---|
+| Sessions from different places | Test: `Recorded_states`, `List_shows_all_sessions_in_groups` |  |
+| Open from the command bar | Test: `Empty_list_says_so_and_opens_with_powerline_off`; App |  |
+| Nothing is running | Test: `Empty_list_says_so_and_opens_with_powerline_off` |  |
+| Session without a name | Test: `Session_without_a_name_is_called_like_its_folder`; App |  |
+| Session in another folder needs the user, old session that was waiting | Test: `Order_of_the_list`, `List_shows_all_sessions_in_groups` |  |
+| Permission | Test: `Recorded_states`, `List_shows_all_sessions_in_groups`; pictures |  |
+| Unknown state | Test: `Unknown_and_wrong_values_spoil_only_their_entry` |  |
+| Subfolder of a repository, outside of repositories, similar names, no folder | Test: `Sessions_that_belong_to_a_folder`, `Sessions_of_a_repository_belong_to_its_subfolders` |  |
+| Come back to a session | Test: `Sessions_are_opened_again`; by hand | "Open" in the published app |
+| Session is not running | Test: `Sessions_are_opened_again` | With the real Claude Code |
+| Folder is gone | Test: `Sessions_are_opened_again` |  |
+| Stop a working session | Test: `Only_working_sessions_are_asked_about_before_stopping`, `Question_disappears_when_the_work_is_done` |  |
+| Stop a waiting or finished session | Test: `Only_working_sessions_are_asked_about_before_stopping`; App |  |
+| Stopping fails | Test: `Only_working_sessions_are_asked_about_before_stopping`, `Stop_gives_the_reason_if_it_fails` |  |
+| Session in a terminal | Test: `List_shows_all_sessions_in_groups` |  |
+| Go to a folder that is open in a tab, or not | Test: `Goes_to_the_folder_in_its_tab_or_a_new_one` |  |
+| Marks on tabs: two sessions, restored tab, screen reader | Test: `Tabs_show_the_most_urgent_state`, `Restored_tab_is_not_touched_for_its_mark`; App | Listen with Narrator |
+| Return to the app, app in the background | Test: `Looks_only_while_a_window_is_active`, `Asks_nothing_without_an_active_window_or_without_claude_code` | With the real windows |
+| Session from the app needs the user | Test: `Signal_of_a_session_is_noticed`, `Hook_writes_the_signal`; App: 1.9 s after the report |  |
+| List stays usable | Test: `Update_keeps_the_list_open_and_the_focus_in_place` |  |
+| Claude Code does not answer | Test: `Slow_request_is_ended`, `Program_that_hangs_is_ended_with_its_children` |  |
+| User has hooks | The hooks are in a file of their own, which Claude Code adds to the user's | A session with a hook of the user |
+| Old version | Test: `Without_background_sessions_everything_is_as_before`, `What_is_no_list_gives_nothing` |  |
+| One failure | Test: `Single_failures_keep_what_is_known`, `List_closes_when_sessions_are_no_longer_available` |  |
+| Keyboard only, screen reader | Test: `Update_keeps_the_list_open_and_the_focus_in_place`, `List_shows_all_sessions_in_groups`, `List_fits_into_the_smallest_window` | Listen with Narrator |
+| Start a session | Test: `Button_starts_a_background_session`, `New_session_is_started_in_the_folder_and_shown`; by hand | The button in the published app |
+| Close the window | By hand |  |
+| Claude edits a file | By hand | A second try without the setting, to compare |
+| Leave the session | Test: `New_session_is_started_in_the_folder_and_shown`, `Session_that_does_not_start_is_not_shown` |  |
+| Folder is not trusted yet | By hand |  |
+| No background sessions | Test: `Without_background_sessions_everything_is_as_before` |  |
+| Segment: needs the user, elsewhere, none, click | Test: `Segment_counts_only_the_open_folder`, `Claude_sessions`; App |  |
+| Segment in narrow windows | Test: `Segment_is_the_last_one_to_be_left_out` |  |
+| Turn off the Claude sessions | Test: `Segment_counts_only_the_open_folder`, `Option_applies_at_once_in_every_window` |  |

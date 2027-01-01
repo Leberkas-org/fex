@@ -134,3 +134,18 @@ Measured with the check `preview-speed`, from the arrow key on, in ms. 100 ms of
 - With this change: start 371 ms (326-424), first of 100,000 files 16 ms (13-27), longest stall while loading them 19 ms (15-26). All
   targets still hold.
 - The program is 47.7 MB. `docs/spikes/previews.md` has the parts.
+
+## Claude sessions
+
+Measured with the check `speed` on 2027-01-01, two runs of 15 starts each, in turns. The build before also had the unfinished version
+tags. Claude Code 2.1.358.
+
+| | Before | With Claude sessions |
+|---|---|---|
+| Start until the window shows the folder and answers, medians | 467, 435 ms | 463, 466 ms |
+| First of 100,000 files, medians | 16, 16 ms | 15, 16 ms |
+| Longest stall while loading them, medians | 13, 16 ms | 14, 16 ms |
+
+- One request, `claude agents --json --all`: 841 ms and 284 ms of processor time on average, 20 requests. Without `--all`: 826 and 270 ms.
+- A request every 30 seconds while a window is active is about 1% of a processor core.
+- From the report of a session to the mark on the tab: 1.9 s, measured once.

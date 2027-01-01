@@ -1,3 +1,4 @@
+using Fex.App.Claude;
 using Fex.App.Files;
 using Fex.App.Git;
 using Fex.App.JumpList;
@@ -60,6 +61,7 @@ public sealed class AppHost
         new PreviewsSetup(),
         new StatusBarSetup(),
         new ProgramsSetup(),
+        new ClaudeSetup(),
         new UpdatesSetup(updater),
         new JumpListSetup(jumpList),
         new WindowsSetup(),
@@ -75,6 +77,7 @@ public sealed class AppHost
         var updates = services.GetRequiredService<AppUpdates>();
         updates.Restarting += services.GetRequiredService<SessionStore>().Freeze;
         services.GetRequiredService<WindowManager>().LastClosed += updates.OnLastWindowClosed;
+        services.GetRequiredService<ClaudeTracker>();
         return services;
     }
 
@@ -88,6 +91,7 @@ public sealed class AppHost
             return;
         _host = null;
         host.Services.GetRequiredService<AppUpdates>().Dispose();
+        host.Services.GetRequiredService<ClaudeTracker>().Dispose();
         host.Services.GetRequiredService<SessionStore>().Dispose();
         host.Services.GetService<JumpListUpdates>()?.Dispose();
         host.Services.GetRequiredService<Portraits>().Dispose();

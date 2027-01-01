@@ -76,7 +76,8 @@ public sealed class WindowStatusBar : Border
         var segments = Core.StatusBar.Segments.Of(
             new StatusBarState(
                 tab.Items.Count, selected.Count, SizeOf(selected), tab.Pending?.DisplayName, _window.Repository.State, _activities.Running,
-                space is null ? null : ItemText.Size(space.Free), space is null ? null : ItemText.Size(space.Total), _space.Root?.TrimEnd('\\')),
+                space is null ? null : ItemText.Size(space.Free), space is null ? null : ItemText.Size(space.Total), _space.Root?.TrimEnd('\\'),
+                _window.Claude.CountsOf(tab)),
             options).ToDictionary(s => s.Kind);
         var look = Palette.Current.IsContrast ? SegmentLook.Boxes : options.Style == StatusBarStyle.Subtle ? SegmentLook.Plain : SegmentLook.Arrows;
         foreach (var button in _segments.Segments)
@@ -123,6 +124,9 @@ public sealed class WindowStatusBar : Border
                 break;
             case SegmentKind.Conflicts or SegmentKind.Operation or SegmentKind.Changes:
                 _window.ShowChanges();
+                break;
+            case SegmentKind.Sessions:
+                _window.Claude.ShowList(segment, PlacementMode.TopEdgeAlignedRight);
                 break;
             case SegmentKind.Progress:
                 ShowList(segment);

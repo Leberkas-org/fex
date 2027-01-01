@@ -42,6 +42,9 @@ public sealed record StatusBarOptions
 
     public bool ShowFreeSpace { get; init; } = true;
 
+    /// <summary>Of Claude Code. The list of them stays in the command bar.</summary>
+    public bool ShowSessions { get; init; } = true;
+
     // What is in effect. Nobody else has to know that Powerline decides over the other options.
 
     [JsonIgnore]

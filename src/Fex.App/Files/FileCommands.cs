@@ -74,7 +74,7 @@ public sealed class FileCommands(
     {
         if (Tab is not { } tab || Folder is not { } folder || programsFeature.Search.Console is not { ClaudeCode: not null } programs)
             return;
-        if (await programsFeature.Terminal.StartClaudeCode(programs, folder.Path) is { } error)
+        if (await window.Claude.Start(programs, folder.Path) is { } error)
             tab.ShowError($"Claude Code could not be started in '{folder.DisplayName}'. {error}");
     }
 

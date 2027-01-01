@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>fex Claude sessions</title>
+<meta name="claude:search" content="Clickable mockup of Claude Code sessions inside a desktop file explorer. A status bar segment says how many sessions of the open folder work or need the user, tabs carry a small mark, and a popup lists all sessions with buttons to open, stop or go to the folder. Buttons switch situations, light and dark, and window width. Sample data, starts nothing.">
+<style>
+:root{color-scheme:light;--page:#e4def3;--ink:#241a3d;--window:#e8ebf0;--bar:#f7f9fc;--content:#fff;--text:#1b1b1b;--second:#5f5f5f;--line:#dfe2e6;--hover:#0000000f;--sel:#0067c038;--accent:#0067c0;--n1:#dde1e7;--n1t:#1b1b1b;--snow:#ffdfbd;--snowt:#4a2300;--cl:#5b3cc4;--calm:#dcd3f5;--calmt:#2e1c66;--ok:#287a3c}
+:root.dark{color-scheme:dark;--page:#1d1533;--ink:#eee8ff;--window:#1c1f24;--bar:#2a2d31;--content:#191919;--text:#fff;--second:#c0c0c0;--line:#3a3d41;--hover:#ffffff14;--sel:#1f7fc470;--accent:#4cc2ff;--n1:#454a51;--n1t:#fff;--snow:#fff1e0;--snowt:#3d1d00;--cl:#b9a4ff;--calm:#3d3066;--calmt:#fff;--ok:#7fd494}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+main{max-width:1200px;margin:auto;padding:26px 16px 48px}
+h1{font-size:34px;line-height:1.1;margin:0 0 6px}h2{font-size:22px;margin:36px 0 10px}p{margin:0 0 16px;max-width:70ch}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+[hidden]{display:none!important}
+.ctl{display:flex;flex-wrap:wrap;gap:6px 20px;margin:0 0 16px;font-size:14px}.ctl>div{display:flex;flex-wrap:wrap;gap:4px}
+.ctl button{min-height:38px;padding:6px 12px;border-radius:6px;background:var(--content);color:var(--text)}
+.ctl [aria-pressed=true]{background:#5b3cc4;color:#fff}
+.app{position:relative;margin:auto;height:580px;display:grid;grid-template-rows:40px 46px 42px minmax(0,1fr) 26px;background:var(--content);color:var(--text);border-radius:9px;overflow:hidden;box-shadow:0 18px 44px #0005;font-size:13px;line-height:1.35}
+.title{background:var(--window);padding:6px 8px 0;display:flex}
+.tab{flex:0 1 200px;display:flex;align-items:center;gap:8px;padding:0 10px;border-radius:8px 8px 0 0;font-size:12px;text-align:left}
+.tab span:nth-child(2){flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tab:hover{background:var(--hover)}.tab[aria-selected=true]{background:var(--bar)}
+.addr,.cmd{background:var(--bar);display:flex;align-items:center;gap:14px;padding:0 14px;white-space:nowrap}
+.addr div{flex:1;border:1px solid var(--line);background:var(--content);border-radius:4px;padding:6px 10px;overflow:hidden;text-overflow:ellipsis}
+.cmd{border:solid var(--line);border-width:1px 0;padding-right:8px}.cmd>div:first-child{flex:1;display:flex;gap:16px;overflow:hidden}
+.split{display:flex;flex:none}.split button{height:32px;border-radius:4px;display:grid;place-items:center}.split button:hover,.split [aria-expanded=true]{background:var(--hover)}
+#start{width:36px}#more{width:20px;font-size:9px}
+.body{display:flex;min-height:0}
+.nav{width:170px;flex:none;padding:8px 6px}.nav div{padding:6px 10px}
+.files{flex:1;padding:6px;overflow:hidden}.files div{display:flex;gap:8px;padding:6px 10px}
+.ico{flex:none;width:16px;height:13px;border-radius:2px;background:#f7c64b;margin-top:2px}.ico.f{width:12px;height:15px;margin:1px 2px;background:var(--content);border:1px solid var(--second)}
+.pl{display:flex;justify-content:space-between;background:var(--bar);font-size:12px;line-height:26px;white-space:nowrap;overflow:hidden}.pl>div{display:flex;flex:none}
+.s{--c:var(--n1);--t:var(--n1t);height:26px;padding:0 17px 0 19px;background:var(--c);color:var(--t);display:flex;align-items:center;gap:6px}
+.l .s{clip-path:polygon(0 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,0 100%);padding-left:14px}
+.r .s{clip-path:polygon(9px 0,100% 0,calc(100% - 9px) 50%,100% 100%,9px 100%,0 50%)}.r .s:last-child{clip-path:polygon(9px 0,100% 0,100% 100%,9px 100%,0 50%);padding-right:14px}
+.s+.s{margin-left:-8px}button.s:hover{filter:brightness(1.12)}button.s:focus-visible{outline:0;text-decoration:underline 2px}
+.chg{--c:var(--snow);--t:var(--snowt)}.sync{--c:#137a6b;--t:#fff}.branch{--c:#0d5c52;--t:#fff;font-weight:600}
+.cl{--c:var(--calm);--t:var(--calmt)}.cl.need{--c:#5b3cc4;--t:#fff;font-weight:600}
+.app.narrow .nav,.app.narrow .disk,.app.narrow .sync,.app.narrow .opt{display:none}
+/* state marks differ in shape, not only in color */
+.m{flex:none;width:14px;height:14px;display:inline-block;color:var(--cl)}.m svg{display:block;width:100%;height:100%}.m.done{color:var(--ok)}.m.idle,.m.old{color:var(--second)}
+.s .m{color:inherit;width:13px;height:13px}
+.m.work svg{animation:t 1.6s linear infinite}@keyframes t{to{transform:rotate(360deg)}}
+/* popup */
+.pop{position:absolute;right:8px;width:min(480px,calc(100% - 16px));max-height:430px;display:flex;flex-direction:column;background:var(--bar);border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 30px #0006;z-index:2}
+.pop.up{bottom:32px}.pop.down{top:126px}
+.scroll{overflow:auto;padding:4px 6px 8px}
+.pop h3{font-size:12px;font-weight:600;color:var(--second);margin:0;padding:10px 10px 4px}
+.row{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:8px 6px 8px 10px;border-radius:5px}.row:hover{background:var(--hover)}
+.row b{font-weight:600;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row small{font-size:12px;color:var(--second);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row small button{padding:0;text-decoration:underline;text-decoration-color:transparent}.row small button:hover{text-decoration-color:currentColor}
+.row strong{color:var(--cl);font-weight:600}
+.tag{display:inline-block;border:1px dashed var(--second);border-radius:4px;padding:0 6px;font-size:11px;line-height:17px;color:var(--second);font-weight:400;margin-left:6px;vertical-align:1px}
+.act{display:flex;gap:4px}.act button{height:30px;padding:0 11px;border:1px solid var(--line);border-radius:4px;background:var(--content);white-space:nowrap}.act button:hover{border-color:var(--second)}
+.act .main{background:#5b3cc4;border-color:#5b3cc4;color:#fff}.act .red{background:#c42b1c;border-color:#c42b1c;color:#fff}
+.old{padding:0}.fold{width:100%;text-align:left;padding:9px 10px;border-radius:5px;color:var(--second);font-size:12px;font-weight:600}.fold:hover{background:var(--hover)}
+.empty{padding:14px 10px;color:var(--second)}
+/* terminal */
+.term{position:absolute;inset:70px 9% 60px 9%;background:#0c0c0c;color:#e6e6e6;border-radius:8px;box-shadow:0 20px 50px #000a;display:grid;grid-template-rows:34px minmax(0,1fr);overflow:hidden;z-index:3;font:13px/1.55 "Cascadia Mono",Consolas,monospace}
+.term header{background:#2b2b2b;display:flex;align-items:center;padding-left:12px;font:12px "Segoe UI",sans-serif}.term header span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.term header button{width:46px;height:34px;font-size:15px}.term header button:hover{background:#c42b1c}
+.term pre{margin:0;padding:14px 16px;font:inherit;white-space:pre-wrap;overflow:auto}
+.toast{position:absolute;left:50%;bottom:40px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);background:var(--text);color:var(--content);border-radius:6px;padding:9px 14px;z-index:4}
+.note{font-size:14px;margin-top:12px}
+.key{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 28px;font-size:15px}.key div{display:flex;gap:12px}.key .m{width:22px;height:22px;margin-top:2px}.key b{display:block}
+@media(max-width:640px){.nav,.opt,.disk,.sync{display:none}.term{inset:70px 12px 60px}}
+@media(prefers-reduced-motion:reduce){.m.work svg{animation:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>Claude sessions in fex</h1>
+<p>The violet segment at the bottom counts the sessions of the folder you are in. Click it, or the arrow beside the Claude button, to list every session on this computer. The Claude button starts one that keeps running after you close its window.</p>
+<div class="ctl">
+  <div id="scenes" role="group" aria-label="Situation"></div>
+  <div><button id="theme" aria-pressed="false">Dark</button><button id="narrow" aria-pressed="false">Narrow window</button></div>
+</div>
+<div class="app" id="app">
+  <div class="title" id="tabs" role="tablist" aria-label="Tabs"></div>
+  <div class="addr">&larr;&ensp;&rarr;&ensp;&uarr;<div id="path"></div></div>
+  <div class="cmd"><div><span>+ New</span><span class="opt">Cut</span><span class="opt">Copy</span><span class="opt">Paste</span><span>Sort</span><span>View</span></div>
+    <div class="split"><button id="start" title="Start Claude Code here" aria-label="Start Claude Code here"><svg width="18" height="18" viewBox="0 0 16 16" stroke="#d97757" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M8 1.5v13M1.5 8h13M3.4 3.4l9.2 9.2M12.6 3.4l-9.2 9.2"/></svg></button><button id="more" title="Claude sessions" aria-label="Claude sessions" aria-expanded="false">&#9662;</button></div></div>
+  <div class="body">
+    <div class="nav"><div>Downloads</div><div>Pictures</div><div>System (C:)</div><div>Projects (D:)</div></div>
+    <div class="files" id="files"></div>
+  </div>
+  <div class="pl" id="foot"></div>
+  <section class="pop" id="pop" aria-label="Claude sessions" hidden><div class="scroll" id="list"></div></section>
+  <section class="term" id="term" aria-label="Terminal window" hidden><header><span id="tt"></span><button id="tx" aria-label="Close terminal window">&times;</button></header><pre id="tb"></pre></section>
+  <div class="toast" id="toast" role="status" hidden></div>
+</div>
+<p class="note">Mockup with sample data; it starts and stops nothing. Try: switch tabs and watch the segment. Or open a session, close its window, then find it in the list again.</p>
+<h2>What the marks mean</h2>
+<p>The same marks appear on tabs, in the list and in the status bar. A tab shows the most urgent session of its folder.</p>
+<div class="key" id="key"></div>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i);
+const svg=d=>`<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const M={wait:'<path d="M2 2.5h12v8.5H8l-3.5 3V11H2z" fill="currentColor"/>',work:'<path d="M8 2a6 6 0 1 1-6 6"/>',idle:'<circle cx="8" cy="8" r="4.5"/>',done:'<path d="M2.5 8.5l3.5 3.5 7.5-8"/>',old:'<path d="M4 8h8"/>'};
+const mark=s=>`<span class="m ${s}">${svg(M[s])}</span>`;
+const SAY={wait:'Needs you',work:'Working',idle:'Ready for your next message',done:'Finished',old:'Not running'};
+const RANK=['wait','work','done','idle'];
+const T=[['webshop','D:\\projects\\webshop',['src','docs','tests','package.json','README.md','cart.ts'],'feature/cart'],['api','D:\\projects\\api',['src','tests','api.sln','README.md'],'main'],['Downloads','C:\\Users\\sam\\Downloads',['invoice.pdf','setup.exe']]];
+const base=()=>[
+ {id:1,n:'Fix rounding in the cart',d:T[0][1],bg:1,s:'wait',w:'waiting for permission'},
+ {id:2,n:'Checkout tests',d:T[0][1],bg:0,s:'work'},
+ {id:3,n:'Upgrade the database driver',d:T[1][1],bg:1,s:'work'},
+ {id:4,n:'Sort meeting notes',d:'D:\\notes',bg:0,s:'idle'},
+ {id:5,n:'Rename product images',d:'D:\\pictures\\shop',bg:1,s:'old',w:'finished'},
+ {id:6,n:'Plan the file service',d:T[1][1],bg:1,s:'old',w:'was waiting for you'}];
+const SC={need:['One needs you',base],
+ work:['All working',()=>base().map(x=>x.id===1?{...x,s:'work',w:''}:x)],
+ none:['Nothing running',()=>base().filter(x=>x.s==='old')],
+ off:['Background sessions unavailable',()=>[]]};
+let sc='need',all=base(),tab=0,from=null,fold=false,ask=0,next=10,timer,shown=null;
+const live=()=>all.filter(x=>x.s!=='old');
+const inTab=(x,i)=>x.d===T[i][1];
+const top=a=>RANK.find(r=>a.some(x=>x.s===r));
+function row(x){
+ const say=x.s==='wait'?`<strong>Needs you</strong>, ${x.w}`:x.s==='old'?`Not running, ${x.w}`:SAY[x.s];
+ const act=!x.bg?`<button data-a="go">Go to folder</button>`
+  :ask===x.id?`<button class="red" data-a="kill">Stop it</button><button data-a="keep">Keep</button>`
+  :`<button class="${x.s==='wait'?'main':''}" data-a="open">Open</button>${x.s==='old'?'':'<button data-a="stop">Stop</button>'}`;
+ return `<div class="row" data-id="${x.id}">${mark(x.s)}<div><b>${x.n}${x.bg?'':'<span class="tag" title="Started in a terminal. fex can show it, but not open it.">In a terminal</span>'}</b><small>${ask===x.id?'Claude is still working. The conversation is kept.':say}</small><small><button data-a="go" title="Go to folder">${x.d}</button></small></div><div class="act">${act}</div></div>`;
+}
+function list(){
+ const l=live(),need=l.filter(x=>x.s==='wait'),rest=l.filter(x=>x.s!=='wait').sort((a,b)=>RANK.indexOf(a.s)-RANK.indexOf(b.s)),here=rest.filter(x=>inTab(x,tab)),other=rest.filter(x=>!inTab(x,tab)),old=all.filter(x=>x.s==='old');
+ const g=(t,a)=>a.length?`<h3>${t}</h3>${a.map(row).join('')}`:'';
+ $('list').innerHTML=(l.length?'':'<div class="empty">No session is running.</div>')+g('Needs you',need)+g('In '+T[tab][0],here)+g('Elsewhere',other)
+  +(old.length?`<button class="fold" data-a="fold" aria-expanded="${fold}">${fold?'&#9662;':'&#9656;'}&ensp;Not running (${old.length})</button>${fold?old.map(row).join(''):''}`:'');
+}
+function draw(){
+ const l=live(),here=l.filter(x=>inTab(x,tab)),need=here.filter(x=>x.s==='wait').length,work=here.filter(x=>x.s==='work').length;
+ if(from==='up'&&!here.length)from=null;
+ $('scenes').innerHTML=Object.entries(SC).map(([k,v])=>`<button data-s="${k}" aria-pressed="${k===sc}">${v[0]}</button>`).join('');
+ $('tabs').innerHTML=T.map((t,i)=>{const s=top(l.filter(x=>inTab(x,i)));return `<button class="tab" role="tab" data-i="${i}" aria-selected="${i===tab}" title="${t[1]}${s?'\nClaude: '+SAY[s]:''}"><span class="ico"></span><span>${t[0]}</span>${s?mark(s):''}</button>`}).join('');
+ $('path').textContent=T[tab][1].split('\\').join(' › ');
+ $('files').innerHTML=T[tab][2].map(f=>`<div><span class="ico ${f.includes('.')?'f':''}"></span>${f}</div>`).join('');
+ const text=need?`${need} need${need>1?'':'s'} you`:work?`${work} working`:`${here.length} ready`;
+ const c=here.length?`<button class="s cl ${need?'need':''}" id="seg" title="Claude sessions in this folder" aria-label="Claude sessions in this folder: ${text}" aria-expanded="${from==='up'}">${mark(need?'wait':work?'work':'idle')}<span>${text}</span></button>`:'';
+ const b=T[tab][3];
+ $('foot').innerHTML=`<div class="l"><span class="s">${T[tab][2].length} items</span></div><div class="r">${c}${b?`<span class="s chg">4 changes</span><span class="s sync">&uarr;2 &darr;1</span><span class="s branch">${b}</span>`:''}<span class="s disk">412 GB free</span></div>`;
+ $('more').hidden=sc==='off';$('more').ariaExpanded=from==='down';
+ $('pop').hidden=!from;$('pop').className='pop '+(from||'');list();
+}
+const toast=t=>{$('toast').textContent=t;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,4200)};
+function term(x,fresh){
+ shown=x;from=null;$('tt').textContent=x.n;$('toast').hidden=true;
+ $('tb').textContent=fresh?`Claude Code\n${x.d}\n\n> _`:`Claude Code\n${x.d}\n\n> ${x.n}\n\n${x.s==='wait'?'Claude wants to run a command:\n\n  npm test -- cart\n\n❯ 1. Yes\n  2. No, and say what to do instead':'I am looking at the files now ...\n\n  Read 4 files\n  Edited 2 files'}`;
+ $('term').hidden=false;draw();$('tx').focus();
+}
+const load=k=>{sc=k;all=SC[k][1]();from=k==='off'?null:from;ask=0;fold=k==='none';$('term').hidden=true;draw()};
+$('scenes').onclick=e=>{const b=e.target.closest('button');if(b)load(b.dataset.s)};
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b){tab=+b.dataset.i;draw()}};
+$('foot').onclick=e=>{if(e.target.closest('#seg')){from=from==='up'?null:'up';ask=0;draw()}};
+$('more').onclick=()=>{from=from==='down'?null:'down';ask=0;draw()};
+$('start').onclick=()=>{const x={id:next++,n:'New session in '+T[tab][0],d:T[tab][1],bg:1,s:'idle'};if(sc!=='off')all.push(x);term(x,true)};
+$('tx').onclick=()=>{$('term').hidden=true;const x=shown;if(sc==='off')toast('Closed. Without background sessions, the session ends with its window.');else{if(x.s==='idle'||x.s==='old')x.s='work';toast('The session keeps running. Open it again from the list.')}draw()};
+$('list').onclick=e=>{
+ const b=e.target.closest('[data-a]');if(!b)return;e.stopPropagation();
+ const a=b.dataset.a,x=all.find(y=>y.id===+b.closest('.row')?.dataset.id);
+ if(a==='fold')fold=!fold;
+ if(a==='open')return term(x);
+ if(a==='stop'&&x.s==='work')ask=x.id;else if(a==='stop'||a==='kill'){x.s='old';x.w='stopped';ask=0;toast('Stopped. The conversation is kept under "Not running".')}
+ if(a==='keep')ask=0;
+ if(a==='go'){let i=T.findIndex(t=>t[1]===x.d);if(i<0){T.push([x.d.split('\\').pop(),x.d,['readme.md']]);i=T.length-1}tab=i;from=null}
+ draw()};
+document.addEventListener('click',e=>{if(from&&!e.target.closest('#pop,#seg,#more,.ctl,#tabs')){from=null;draw()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&from){from=null;draw()}});
+$('theme').onclick=()=>{$('theme').ariaPressed=document.documentElement.classList.toggle('dark')};
+$('narrow').onclick=()=>{const n=$('app').classList.toggle('narrow');$('app').style.maxWidth=n?'500px':'';$('narrow').ariaPressed=n};
+$('key').innerHTML=[['wait','Needs you','A question or a permission. Comes first in the status bar.'],['work','Working','Claude is busy. Stopping it asks first.'],['done','Finished','The task is done, and you can go on with it.'],['idle','Ready','Nothing is happening. It waits for your next message.']].map(k=>`<div>${mark(k[0])}<span><b>${k[1]}</b>${k[2]}</span></div>`).join('');
+const t=document.documentElement.dataset.theme;
+if(t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches)$('theme').click();
+from='up';draw();
+}
+</script>
+</body>
+</html>

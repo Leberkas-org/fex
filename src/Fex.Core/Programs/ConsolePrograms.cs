@@ -25,8 +25,14 @@ public interface ITerminal
 
     Task<string?> OpenPowerShell(ConsolePrograms programs, string folder);
 
-    /// <summary>Starts a new session, with a PowerShell prompt after it.</summary>
+    /// <summary>Starts a new session that ends with its window, with a PowerShell prompt after it.</summary>
     Task<string?> StartClaudeCode(ConsolePrograms programs, string folder);
+
+    /// <summary>Starts a new session that keeps running without its window, and shows it.</summary>
+    Task<string?> StartClaudeSession(ConsolePrograms programs, string folder);
+
+    /// <summary>Shows a session that runs in the background, or starts it again.</summary>
+    Task<string?> OpenClaudeSession(ConsolePrograms programs, string folder, string id);
 
     /// <summary>Runs a script in its own folder. Its window stays open.</summary>
     Task<string?> Run(ConsolePrograms programs, string script);

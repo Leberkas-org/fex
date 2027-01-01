@@ -46,6 +46,7 @@ try
         case "status-bar": checks.StatusBar(); break;
         case "git-speed": checks.RepositorySpeed(args[3]); break;
         case "jump-list": checks.JumpList(); break;
+        case "claude": checks.Claude(); break;
         case "solution": checks.Solution(); break;
         case "solution-speed": checks.SolutionSpeed(args[3]); break;
         default: throw new ArgumentException(args[2]);
@@ -932,6 +933,36 @@ internal sealed class Checks(string exe, string root, string profile)
         var text = System.Text.Encoding.Unicode.GetBytes(path);
         return new DirectoryInfo(folder).GetFiles().Where(f => f.LastWriteTimeUtc > DateTime.UtcNow.AddMinutes(-5))
             .Count(f => System.IO.File.ReadAllBytes(f.FullName).AsSpan().IndexOf(text) >= 0);
+    }
+
+    /// <summary>
+    /// Once the file "ready" is there, someone has to start a background session in the folder "work" with the hooks of this profile.
+    /// The button and "Open" are not pressed, because the user's default terminal could appear on the user's screen.
+    /// </summary>
+    public void Claude()
+    {
+        var work = Directory.CreateDirectory(Path.Combine(root, "work")).FullName;
+        var watch = Stopwatch.StartNew();
+        var app = Start(work);
+        That("the arrow appears", HasButton(app, "Claude sessions"));
+        Console.WriteLine($"       {watch.ElapsedMilliseconds} ms after the start");
+        bool IsMarked() => Find(app, ControlType.TabItem, n => n.StartsWith("work, Claude: ", StringComparison.Ordinal)) is not null;
+        That("no mark without a session", !IsMarked());
+        File("ready");
+
+        var signal = Path.Combine(SettingsFolder, "claude-signal");
+        That("a session is reported", Wait(() => System.IO.File.Exists(signal), 35));
+        That("the tab gets a mark", Wait(IsMarked));
+        Console.WriteLine($"       {(DateTime.UtcNow - System.IO.File.GetLastWriteTimeUtc(signal)).TotalMilliseconds:0} ms after the last report");
+        Console.WriteLine("       " + Find(app, ControlType.TabItem, n => n.StartsWith("work, ", StringComparison.Ordinal))!.Current.Name);
+        That("the status bar has a segment", Wait(() => Find(app, ControlType.Button, n => n.StartsWith("1 Claude session ", StringComparison.Ordinal)) is not null));
+
+        Click(app, "Claude sessions");
+        AutomationElement? InList(string name) => OwnWindows().Select(w => Find(w.Handle, ControlType.Button, n => n == name)).FirstOrDefault(e => e is not null);
+        That("the list can open and stop it", Wait(() => InList("Open work") is not null && InList("Stop work") is not null));
+        ((InvokePattern)InList("Stop work")!.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        That("the mark disappears after stopping", Wait(() => !IsMarked(), 15));
+        That("no console window appeared", Win.Windows().All(w => w.Class is not ("ConsoleWindowClass" or "PseudoConsoleWindow")));
     }
 
     public void OldSettings()

@@ -41,10 +41,24 @@ public sealed class SegmentTests
         Assert.Equal("7 items | 412 GB free", Texts(State()));
     }
 
+    [Theory]
+    [InlineData(1, 3, 5, "1 needs you", "1 Claude session needs you")]
+    [InlineData(2, 0, 2, "2 need you", "2 Claude sessions need you")]
+    [InlineData(0, 1, 3, "1 working", "1 Claude session working")]
+    [InlineData(0, 0, 2, "2 running", "2 Claude sessions running")]
+    public void Claude_sessions(int needUser, int working, int running, string text, string name)
+    {
+        var state = State() with { Sessions = new(needUser, working, running) };
+        var segment = Only(state, SegmentKind.Sessions);
+        Assert.Equal((text, name), (segment.Text, segment.Name));
+        Assert.DoesNotContain(Segments.Of(state, All with { ShowSessions = false }), s => s.Kind == SegmentKind.Sessions);
+        Assert.Empty(Segments.Of(state, All with { IsPowerline = false }));
+    }
+
     [Fact]
     public void Order_is_that_of_the_kinds()
     {
-        var state = State(Repository(Cart, 4, 2) with { Operation = GitOperation.Rebase }) with { Selected = 1, SelectedSize = "14 KB" };
+        var state = State(Repository(Cart, 4, 2) with { Operation = GitOperation.Rebase }) with { Selected = 1, SelectedSize = "14 KB", Sessions = new(1, 1, 2) };
         var kinds = Segments.Of(state, All).Select(s => s.Kind).ToList();
         Assert.Equal(kinds.Order(), kinds);
         Assert.Equal(Enum.GetValues<SegmentKind>().Except([SegmentKind.Progress]), kinds);

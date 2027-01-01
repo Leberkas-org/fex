@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Fex.Core.Claude;
 using Fex.Core.Git;
 
 namespace Fex.Core.StatusBar;
@@ -9,6 +10,7 @@ public enum SegmentKind
 {
     Items,
     Selection,
+    Sessions,
     Conflicts,
     Operation,
     Changes,
@@ -22,7 +24,11 @@ public enum SegmentKind
 /// <param name="Hint">What a click does. Null if it does nothing.</param>
 /// <param name="Progress">From 0 to 1. Null if it is not known.</param>
 /// <param name="IsBranch">False if a commit is checked out directly.</param>
-public sealed record Segment(SegmentKind Kind, string Text, string Name, string? Hint, double? Progress = null, bool IsBranch = true);
+/// <param name="Claude">The most urgent state in a segment of sessions.</param>
+public sealed record Segment(SegmentKind Kind, string Text, string Name, string? Hint, double? Progress = null, bool IsBranch = true, ClaudeState? Claude = null);
+
+/// <summary>The running sessions of Claude Code that belong to a folder.</summary>
+public sealed record SessionCounts(int NeedUser, int Working, int Running);
 
 /// <summary>Something that runs in the background.</summary>
 /// <param name="Progress">Git's latest words. Empty at first.</param>
@@ -35,9 +41,10 @@ public sealed record Activity(string Title, string Progress, Action? Cancel);
 /// <param name="Activities">Only those that have run noticeably long.</param>
 /// <param name="FreeSpace">Null if it is not known, or if there is no single drive.</param>
 /// <param name="Drive">Such as "C:".</param>
+/// <param name="Sessions">Null if there are none.</param>
 public sealed record StatusBarState(
     int Items, int Selected, string? SelectedSize, string? Opening, RepositoryState? Repository, IReadOnlyList<Activity> Activities,
-    string? FreeSpace = null, string? DriveSize = null, string? Drive = null);
+    string? FreeSpace = null, string? DriveSize = null, string? Drive = null, SessionCounts? Sessions = null);
 
 public static partial class Segments
 {
@@ -57,6 +64,9 @@ public static partial class Segments
             var size = state.SelectedSize is { } bytes ? $", {bytes}" : "";
             yield return new(SegmentKind.Selection, $"{Number(state.Selected)} selected{size}", $"{Count(state.Selected, "item")} selected{size}", "Clear the selection");
         }
+
+        if (options.ShowSessions && state.Sessions is { Running: > 0 } sessions)
+            yield return SessionsOf(sessions);
 
         var repository = state.Repository;
         var head = repository?.Refusal is null ? repository?.Head : null;
@@ -85,6 +95,20 @@ public static partial class Segments
 
         if (options.ShowFreeSpace && state.FreeSpace is { } free)
             yield return new(SegmentKind.FreeSpace, $"{free} free", $"{free} of {state.DriveSize} free on {state.Drive}", null);
+    }
+
+    private static Segment SessionsOf(SessionCounts sessions)
+    {
+        const string hint = "Show all Claude sessions";
+        if (sessions.NeedUser > 0)
+        {
+            var verb = sessions.NeedUser == 1 ? "needs" : "need";
+            return new(SegmentKind.Sessions, $"{Number(sessions.NeedUser)} {verb} you", $"{Count(sessions.NeedUser, "Claude session")} {verb} you", hint, Claude: ClaudeState.NeedsUser);
+        }
+
+        return sessions.Working > 0
+            ? new(SegmentKind.Sessions, $"{Number(sessions.Working)} working", $"{Count(sessions.Working, "Claude session")} working", hint, Claude: ClaudeState.Working)
+            : new(SegmentKind.Sessions, $"{Number(sessions.Running)} running", $"{Count(sessions.Running, "Claude session")} running", hint, Claude: ClaudeState.Ready);
     }
 
     private static Segment ProgressOf(IReadOnlyList<Activity> activities)

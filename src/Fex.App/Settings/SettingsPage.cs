@@ -49,6 +49,7 @@ internal sealed class SettingsPage : Border
         ShowOperation = StatusBarSwitch("Unfinished merge or rebase", (o, isOn) => o with { ShowOperation = isOn });
         ShowProgress = StatusBarSwitch("Progress of git commands", (o, isOn) => o with { ShowProgress = isOn });
         ShowFreeSpace = StatusBarSwitch("Free space", (o, isOn) => o with { ShowFreeSpace = isOn });
+        ShowSessions = StatusBarSwitch("Claude sessions", (o, isOn) => o with { ShowSessions = isOn });
 
         var options = new StackPanel
         {
@@ -71,6 +72,7 @@ internal sealed class SettingsPage : Border
                 Option(ShowOperation),
                 Described(ShowProgress, "Fills a segment instead of moving the files down."),
                 Described(ShowFreeSpace, "Of the drive that holds the folder."),
+                Described(ShowSessions, "Running sessions of Claude Code in the open folder or its repository."),
                 Heading("Git"),
                 Option(Pictures, picturesNote),
                 Card(new StackPanel { Spacing = 8, Children = { Text("Repositories whose hooks always run"), _hooks } }),
@@ -130,9 +132,11 @@ internal sealed class SettingsPage : Border
 
     internal ToggleSwitch ShowFreeSpace { get; }
 
+    internal ToggleSwitch ShowSessions { get; }
+
     /// <summary>What only counts with Powerline.</summary>
     internal IReadOnlyList<Control> PowerlineOptions =>
-        [BarStyle, BranchPlaces, RemoteButtons, ShowSelection, ShowSync, ShowChanges, ShowOperation, ShowProgress, ShowFreeSpace];
+        [BarStyle, BranchPlaces, RemoteButtons, ShowSelection, ShowSync, ShowChanges, ShowOperation, ShowProgress, ShowFreeSpace, ShowSessions];
 
     internal IEnumerable<Button> RemoveHookButtons => _hooks.Children.OfType<DockPanel>().Select(r => r.Children.OfType<Button>().Single());
 
@@ -159,6 +163,7 @@ internal sealed class SettingsPage : Border
         ShowOperation.IsChecked = bar.ShowOperation;
         ShowProgress.IsChecked = bar.ShowProgress;
         ShowFreeSpace.IsChecked = bar.ShowFreeSpace;
+        ShowSessions.IsChecked = bar.ShowSessions;
         foreach (var option in PowerlineOptions)
             option.IsEnabled = bar.IsPowerline;
         _isUpdating = false;

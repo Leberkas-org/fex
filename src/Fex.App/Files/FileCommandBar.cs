@@ -74,12 +74,16 @@ public sealed class FileCommandBar : Border
         Editor.IsVisible = false;
         DockPanel.SetDock(Editor, Dock.Right);
         PowerShell = Ui.IconButton("\uE756", "Open in PowerShell", () => _ = _window.Files.OpenPowerShell());
+        PowerShell.Margin = new Thickness(4, 0, 0, 0);
         PowerShell.IsEnabled = false;
         DockPanel.SetDock(PowerShell, Dock.Right);
         ClaudeCode = Ui.IconButton("", "Start Claude Code here", () => _ = _window.Files.StartClaudeCode());
-        ClaudeCode.Margin = new Thickness(0, 0, 4, 0);
         ClaudeCode.IsVisible = false;
         DockPanel.SetDock(ClaudeCode, Dock.Right);
+        Sessions = Ui.IconButton("", "Claude sessions", () => _window.Claude.ShowList(Sessions!, PlacementMode.BottomEdgeAlignedRight), 20);
+        Sessions.Content = Ui.Glyph("\uE70D", 8);
+        Sessions.IsVisible = false;
+        DockPanel.SetDock(Sessions, Dock.Right);
         Restart = Ui.IconButton("", "Restart to update", updates.Restart);
         AddText(Restart, "\uE777", "Restart to update");
         ToolTip.SetShowOnDisabled(Restart, true);
@@ -105,6 +109,7 @@ public sealed class FileCommandBar : Border
                 preview,
                 Editor,
                 PowerShell,
+                Sessions,
                 ClaudeCode,
                 Restart,
                 Commands,
@@ -131,6 +136,9 @@ public sealed class FileCommandBar : Border
 
     /// <summary>Hidden unless Claude Code is installed.</summary>
     internal Button ClaudeCode { get; }
+
+    /// <summary>Hidden unless Claude Code has background sessions.</summary>
+    internal Button Sessions { get; }
 
     internal Button Settings { get; }
 
@@ -160,7 +168,7 @@ public sealed class FileCommandBar : Border
 
     private void UpdateTexts()
     {
-        var width = Bounds.Width - 76 - (ClaudeCode.IsVisible ? 40 : 0) - (Restart.IsVisible ? 44 : 0)
+        var width = Bounds.Width - 76 - (ClaudeCode.IsVisible ? 40 : 0) - (Sessions.IsVisible ? 20 : 0) - (Restart.IsVisible ? 44 : 0)
             + (HasGit && !Branch.IsVisible ? 100 : 0);
         foreach (var text in _gitTexts)
             text.IsVisible = width >= 1000;
@@ -261,9 +269,10 @@ public sealed class FileCommandBar : Border
         var isFolder = tab.Location is FolderLocation;
         ShowProgram(Editor, editor, "\uE943", isFolder);
         PowerShell.IsEnabled = isFolder && console is not null;
-        var isShown = ClaudeCode.IsVisible;
+        var isShown = (ClaudeCode.IsVisible, Sessions.IsVisible);
         ShowProgram(ClaudeCode, console?.ClaudeCode, "\uE99A", isFolder);
-        if (ClaudeCode.IsVisible != isShown)
+        Sessions.IsVisible = ClaudeCode.IsVisible && _window.Claude.IsAvailable;
+        if ((ClaudeCode.IsVisible, Sessions.IsVisible) != isShown)
             UpdateTexts();
     }
 
