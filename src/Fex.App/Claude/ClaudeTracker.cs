@@ -29,8 +29,11 @@ public sealed class ClaudeTracker : IDisposable
     // Between two windows of the app there is a moment in which none is active.
     private void OnActivityChanged() => _post(() =>
     {
-        if (!_isDisposed)
-            _sessions.SetActive(_windows.All.Any(w => w.IsActive));
+        if (_isDisposed)
+            return;
+        var isActive = _windows.All.Any(w => w.IsActive);
+        _sessions.SetActive(isActive);
+        Turning.IsActive = isActive;
     });
 
     private void OnSessionsChanged()
@@ -42,6 +45,7 @@ public sealed class ClaudeTracker : IDisposable
     public void Dispose()
     {
         _isDisposed = true;
+        Turning.IsActive = false;
         _programs.Changed -= OnProgramsChanged;
         _windows.ActivityChanged -= OnActivityChanged;
         _sessions.Changed -= OnSessionsChanged;

@@ -7,7 +7,10 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
+using Avalonia.Media;
+using Avalonia.Platform;
 using Avalonia.Threading;
+using Fex.App.Appearance;
 using Fex.App.Claude;
 using Fex.App.StatusBar;
 using Fex.App.Windows;
@@ -255,12 +258,31 @@ public sealed class ClaudeTests : IDisposable
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
         var list = await ShowList(window);
-        Assert.True(list.Bounds.Height <= 200 && list.Extent.Width <= list.Viewport.Width, $"{list.Bounds} {list.Extent}");
+        Assert.True(list.Bounds.Height <= 200 && list.Extent.Height > list.Viewport.Height && list.Extent.Width <= list.Viewport.Width, $"{list.Bounds} {list.Extent}");
         Assert.All(list.Rows, r =>
         {
             var right = r.Stop.TranslatePoint(new Point(r.Stop.Bounds.Width, 0), list)!.Value.X;
             Assert.True(right <= list.Bounds.Width, $"{right}");
         });
+    }
+
+    [AvaloniaFact]
+    public async Task List_scrolls_with_the_wheel_and_the_keyboard()
+    {
+        Has([.. Enumerable.Range(0, 30).Select(i => new Entry($"Session{i}", _shell.Temp.Path, "busy"))]);
+        var window = await Open();
+        var list = await ShowList(window);
+        var top = TopLevel.GetTopLevel(list)!;
+        Assert.True(list.Extent.Height > list.Viewport.Height, $"{list.Extent} {list.Viewport}");
+        top.MouseWheel(list.TranslatePoint(new Point(60, 60), top)!.Value, new Vector(0, -2));
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(list.Offset.Y > 0, "the wheel does nothing");
+
+        list.Rows.Last().Open.Focus(NavigationMethod.Tab);
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        var bottom = list.Rows.Last().Open.TranslatePoint(new Point(0, list.Rows.Last().Open.Bounds.Height), list)!.Value.Y;
+        Assert.True(bottom <= list.Bounds.Height + 0.5, $"{bottom}");
     }
 
     [AvaloniaFact]
@@ -358,6 +380,47 @@ public sealed class ClaudeTests : IDisposable
         var window = await Open(LocationParser.FromPath(sub));
         await WaitFor(() => Segment(window).Segment?.Text == "1 working", "the segment");
         Assert.Equal(ClaudeState.Working, window.Strip.Items.Single().Mark);
+    }
+
+    [AvaloniaFact]
+    public async Task Marks_of_working_sessions_turn_in_the_accent_color()
+    {
+        Assert.SkipUnless(Motion.IsWanted, "Animations are turned off in Windows.");
+        var accent = Color.FromRgb(0xA0, 0x10, 0x40);
+        Palette.Current.Apply(new PlatformColorValues { AccentColor1 = accent });
+        try
+        {
+            Assert.Equal(accent, ((ISolidColorBrush)Palette.Current.Claude).Color);
+            Has(new Entry("A", _shell.Temp.Path, "busy"));
+            var window = await Open();
+            await WaitFor(() => window.Strip.Items.Single().Mark == ClaudeState.Working && Segment(window).Segment is not null, "the marks");
+
+            async Task<bool> IsTurning()
+            {
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                await Task.Delay(100);
+                Dispatcher.UIThread.RunJobs();
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                return Turning.IsRunning;
+            }
+
+            Assert.True(await IsTurning());
+            window.PlatformImpl!.Deactivated!();
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(await IsTurning());
+            window.PlatformImpl!.Activated!();
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(await IsTurning());
+
+            await Changes(new Entry("A", _shell.Temp.Path, "done"));
+            await WaitFor(() => window.Strip.Items.Single().Mark == ClaudeState.Finished, "the end");
+            await IsTurning();
+            Assert.False(await IsTurning());
+        }
+        finally
+        {
+            Palette.Current.Apply(new PlatformColorValues());
+        }
     }
 
     [AvaloniaFact]

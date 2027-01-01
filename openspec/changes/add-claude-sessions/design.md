@@ -111,6 +111,8 @@ Names and folders are data of other programs. They are shown as plain text on on
 
 Violet stands for Claude, because teal, cream, orange and red have a meaning in the status bar. The segment is strong violet if a session needs the user, and pale otherwise. `Palette` gets both with the contrast of the other segments. Contrast themes use only the marks.
 
+Marks on tabs and in the list have the accent color of Windows, mixed with the color of the text as far as the contrast needs it. The mark of a working session turns, 25 times a second and only while fex is active. It stands still if animations are turned off in Windows.
+
 ## Risks / Trade-offs
 
 - [Background sessions are a research preview and may change] → All knowledge about commands and JSON lies in one place in `Fex.Windows/Claude` and `Fex.Core/Claude`. If requests fail, fex behaves as before this change.

@@ -37,7 +37,7 @@ The list SHALL show running sessions in three groups: those that need the user, 
 - **THEN** it is in the group of sessions that are not running, and does not count as one that needs the user
 
 ### Requirement: States
-The system SHALL distinguish sessions that need the user, are working, have finished, are ready for the next message, and are not running. The marks SHALL differ in shape, not only in color, and have a name for screen readers.
+The system SHALL distinguish sessions that need the user, are working, have finished, are ready for the next message, and are not running. The marks SHALL differ in shape, not only in color, and have a name for screen readers. The mark of a working session SHALL turn while the app is active, unless animations are turned off in Windows.
 
 #### Scenario: Permission
 - **WHEN** Claude Code reports that a session waits for a permission

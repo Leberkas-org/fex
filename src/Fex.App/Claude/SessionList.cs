@@ -38,6 +38,9 @@ internal sealed class SessionList : ScrollViewer
         Content = _panel;
     }
 
+    /// <summary>Without it, the theme has no scroll bars for this type.</summary>
+    protected override Type StyleKeyOverride => typeof(ScrollViewer);
+
     public event Action<ClaudeSession>? OpenRequested;
 
     public event Action<ClaudeSession>? StopRequested;

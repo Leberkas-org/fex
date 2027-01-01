@@ -61,7 +61,7 @@ public sealed partial class Palette
     /// <summary>The part of a progress that is done. The text on it is that of the segment.</summary>
     public IBrush SegmentProgress { get; private set; } = Brushes.Teal;
 
-    /// <summary>Marks of sessions that are at work or need the user.</summary>
+    /// <summary>Marks of sessions that are at work or need the user. The accent color, changed as far as needed to be seen.</summary>
     public IBrush Claude { get; private set; } = Brushes.Purple;
 
     /// <summary>Mark of a session that has finished.</summary>
@@ -96,11 +96,11 @@ public sealed partial class Palette
         _conflicts = new(Brush(0xFFC42B1C), Brushes.White, Error);
     }
 
-    private void SetClaude(uint mark, uint pale, uint paleText, uint finished)
+    private void SetClaude(Color accent, uint violet, uint pale, uint paleText, uint finished)
     {
-        (Claude, Finished) = (Brush(mark), Brush(finished));
-        _sessions = new(Brush(pale), Brush(paleText), Claude);
-        _urgentSessions = new(Brush(0xFF5B3CC4), Brushes.White, Claude);
+        (Claude, Finished) = (Visible(accent), Brush(finished));
+        _sessions = new(Brush(pale), Brush(paleText), Brush(violet));
+        _urgentSessions = new(Brush(0xFF5B3CC4), Brushes.White, Brush(violet));
     }
 
     /// <summary>For source code, in the order of <see cref="CodeStyle"/>.</summary>
@@ -166,7 +166,7 @@ public sealed partial class Palette
             Brush(0xFF1B6B85), Brush(0xFF74531F), Brush(0xFF800000), Brush(0xFF0451A5),
         ];
         SetSegments(0xFFDDE1E7, 0xFFC6DCF0, 0xFF10304D, 0xFFFFDFBD, 0xFF4A2300, git: 0xFF0D6B5E, orange: 0xFFA83C10);
-        SetClaude(0xFF5B3CC4, pale: 0xFFDCD3F5, paleText: 0xFF2E1C66, finished: 0xFF1F6B32);
+        SetClaude(accent, 0xFF5B3CC4, pale: 0xFFDCD3F5, paleText: 0xFF2E1C66, finished: 0xFF1F6B32);
         AccentText = TextOn(accent);
     }
 
@@ -194,7 +194,7 @@ public sealed partial class Palette
             Brush(0xFF4EC9B0), Brush(0xFFDCDCAA), Brush(0xFF6CB0EA), Brush(0xFF9CDCFE),
         ];
         SetSegments(0xFF454A51, 0xFF24567F, 0xFFFFFFFF, 0xFFFFF1E0, 0xFF3D1D00, git: 0xFF5FD0BA, orange: 0xFFFF9A73);
-        SetClaude(0xFFB9A4FF, pale: 0xFF3D3066, paleText: 0xFFFFFFFF, finished: 0xFF7FD494);
+        SetClaude(accent, 0xFFB9A4FF, pale: 0xFF3D3066, paleText: 0xFFFFFFFF, finished: 0xFF7FD494);
         AccentText = TextOn(accent);
     }
 
@@ -238,10 +238,27 @@ public sealed partial class Palette
 
     /// <summary>The user can choose any accent color, so the better one of black and white is used.</summary>
     private static IImmutableSolidColorBrush TextOn(Color color)
+        => Luminance(color) > 0.179 ? Brushes.Black : Brushes.White;
+
+    private static double Luminance(Color color)
     {
         static double Linear(byte c) => c <= 10 ? c / 3294.6 : Math.Pow((c / 255.0 + 0.055) / 1.055, 2.4);
-        var luminance = 0.2126 * Linear(color.R) + 0.7152 * Linear(color.G) + 0.0722 * Linear(color.B);
-        return luminance > 0.179 ? Brushes.Black : Brushes.White;
+        return 0.2126 * Linear(color.R) + 0.7152 * Linear(color.G) + 0.0722 * Linear(color.B);
+    }
+
+    /// <summary>Mixes the color with that of the text until it has enough contrast on every background.</summary>
+    private ImmutableSolidColorBrush Visible(Color color)
+    {
+        var text = ((ISolidColorBrush)Text).Color;
+        var backgrounds = new[] { Window, Bar, Content }.Select(b => Luminance(((ISolidColorBrush)b).Color)).ToList();
+        for (var part = 0.0; ; part += 0.05)
+        {
+            byte Mix(byte from, byte to) => (byte)Math.Round(from + (to - from) * Math.Min(part, 1));
+            var mixed = Color.FromRgb(Mix(color.R, text.R), Mix(color.G, text.G), Mix(color.B, text.B));
+            var own = Luminance(mixed);
+            if (part >= 1 || backgrounds.All(b => (Math.Max(own, b) + 0.05) / (Math.Min(own, b) + 0.05) >= 4.5))
+                return new(mixed);
+        }
     }
 
     private static bool IsDark(IBrush brush) =>

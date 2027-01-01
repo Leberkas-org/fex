@@ -197,7 +197,8 @@ internal sealed class SegmentButton : Button, ICustomHitTest
         var width = size.Width - outer - inner - IconWidth;
         if (IconOf(segment) is { } icon)
         {
-            using (context.PushTransform(Matrix.CreateScale(IconSize / 16, IconSize / 16) * Matrix.CreateTranslation(x, (size.Height - IconSize) / 2)))
+            var turn = segment is { Kind: SegmentKind.Sessions, Claude: ClaudeState.Working } ? Turning.Next(this) : Matrix.Identity;
+            using (context.PushTransform(turn * Matrix.CreateScale(IconSize / 16, IconSize / 16) * Matrix.CreateTranslation(x, (size.Height - IconSize) / 2)))
                 context.DrawGeometry(null, new Pen(text, 1.6, null, PenLineCap.Round, PenLineJoin.Round), icon);
             x += IconSpace;
         }

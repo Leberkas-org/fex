@@ -459,9 +459,17 @@ public sealed class StatusBarTests : RepositoryTestBase
         Check(urgent.Text, urgent.Background, "a session that needs the user");
         foreach (var background in new[] { palette.Window, palette.Bar, palette.Content })
         {
-            Check(palette.Claude, background, "the mark of Claude");
             Check(palette.Finished, background, "the mark of a finished session");
         }
+
+        // The user can choose any accent color.
+        foreach (var accent in new[] { Colors.Black, Colors.White, Colors.Yellow, Colors.Navy, Color.FromRgb(0, 120, 212), Color.FromRgb(128, 128, 128) })
+        {
+            palette.Apply(new PlatformColorValues { ThemeVariant = theme, AccentColor1 = accent });
+            foreach (var background in new[] { palette.Window, palette.Bar, palette.Content })
+                Check(palette.Claude, background, $"the mark of Claude in {accent}");
+        }
+
         palette.Apply(new PlatformColorValues());
 
         static void Check(IBrush text, IBrush background, string what)

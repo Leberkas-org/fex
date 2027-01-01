@@ -80,7 +80,8 @@ internal sealed class ClaudeMark : Control
             ClaudeState.Finished => palette.Finished,
             _ => palette.SecondaryText,
         };
-        using (context.PushTransform(Matrix.CreateScale(Bounds.Width / 16, Bounds.Height / 16)))
+        var turn = state == ClaudeState.Working ? Turning.Next(this) : Matrix.Identity;
+        using (context.PushTransform(turn * Matrix.CreateScale(Bounds.Width / 16, Bounds.Height / 16)))
             context.DrawGeometry(state == ClaudeState.NeedsUser ? brush : null, new Pen(brush, 1.8, null, PenLineCap.Round, PenLineJoin.Round), ShapeOf(state));
     }
 }
