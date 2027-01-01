@@ -600,3 +600,26 @@ button and "Open" were not pressed in the published app, because Windows Termina
 | Segment: needs the user, elsewhere, none, click | Test: `Segment_counts_only_the_open_folder`, `Claude_sessions`; App |  |
 | Segment in narrow windows | Test: `Segment_is_the_last_one_to_be_left_out` |  |
 | Turn off the Claude sessions | Test: `Segment_counts_only_the_open_folder`, `Option_applies_at_once_in_every_window` |  |
+
+## git-commands and git-history (added with version tags)
+
+| Scenario | Passed | Open |
+|---|---|---|
+| Enter a version | Test: `Versions_are_recognized`, `New_version_is_suggested_and_explained` | Run the push tests with `FEX_PUSH_TESTS=1`: `Only_the_new_tag_is_pushed` |
+| Entered with a "v", not a version | Test: `Versions_are_recognized`, `New_version_is_suggested_and_explained` |  |
+| Version: commit is not on the server, no remote | Test: `Version_needs_a_pushed_commit_and_a_remote` |  |
+| Uncommitted changes | Test: `New_version_is_suggested_and_explained` |  |
+| Features and fixes, only fixes, breaking change, other commits, latest version has a suffix, first version | Test: `Changes_decide_about_the_next_version`, `Commits_are_understood`, `Version_follows_from_the_commits` |  |
+| Version on another branch | Test: `Commits_since_the_latest_version_of_the_branch_are_read`, `Version_on_another_branch_is_better_than_none` |  |
+| Changes since the latest version, nothing that users notice | Test: `Version_follows_from_the_commits`, `Changes_are_summed_up` |  |
+| Only create | Test: `Tag_is_created_at_any_commit`, `Tag_can_stay_here` |  |
+| Create and push |  | Run the push tests with `FEX_PUSH_TESTS=1`: `Only_the_new_tag_is_pushed` |
+| Invalid name, name is taken here | Test: `Tag_names_are_checked`, `Existing_tag_stays_at_its_commit` |  |
+| Tag: commit is not on the server | Test: `Pushing_a_tag_asks_about_the_remote_and_an_unpushed_commit` | Run the push tests with `FEX_PUSH_TESTS=1`: `Tag_of_an_unpushed_commit_leaves_the_branch` |
+| Tag: no remote | Test: `Tag_can_stay_here` |  |
+| Unfinished operation | Test: `Conflicts_can_be_aborted`, `Older_commit_can_be_tagged` |  |
+| Name is taken on the server |  | Run the push tests with `FEX_PUSH_TESTS=1`: `Tags_on_the_server_are_never_overwritten` |
+| Several remotes | Test: `Version_needs_a_pushed_commit_and_a_remote`, `Pushing_a_tag_asks_about_the_remote_and_an_unpushed_commit` |  |
+| Other tags, already on the server |  | Run the push tests with `FEX_PUSH_TESTS=1`: `Only_the_new_tag_is_pushed` |
+| Push fails, push again |  | Run the push tests with `FEX_PUSH_TESTS=1`: `Failed_push_of_a_tag_can_be_repeated`, `Cancelled_push_of_a_tag_can_be_repeated`, `Failed_push_of_a_version_says_how_to_repeat_it` |
+| Tag an older commit, not possible at the moment | Test: `Older_commit_can_be_tagged` |  |

@@ -151,6 +151,29 @@ internal static class GitReader
             Math.Clamp(value, DateTimeOffset.MinValue.ToUnixTimeSeconds(), DateTimeOffset.MaxValue.ToUnixTimeSeconds()));
     }
 
+    /// <summary>What has changed since the latest version in the history of a commit, and which version could be next.</summary>
+    public static async Task<VersionHistory> ReadVersionHistory(GitContext git, string commit, CancellationToken cancellation)
+    {
+        var all = await Tags();
+        if (TagVersion.Latest(await Tags($"--merged={commit}")) is not { } latest)
+            return VersionHistory.OfTags(all);
+
+        // The limit only matters if nobody has made a version for ages, and then the newest commits say enough.
+        var fields = (await Ask(git,
+        [
+            "log", "-z", "--no-merges", "--no-patch", "--no-show-signature", "--no-notes", "--encoding=UTF-8", "--max-count=10000",
+            "--format=%s%x00%b", "--end-of-options", $"refs/tags/{latest.TagName}..{commit}", "--",
+        ], cancellation)).Split('\0');
+        var changes = new List<VersionChange>(fields.Length / 2);
+        for (var i = 0; i + 1 < fields.Length; i += 2)
+            changes.Add(VersionChange.Of(fields[i], fields[i + 1]));
+        return VersionHistory.Of(latest, changes, all);
+
+        async Task<string[]> Tags(params string[] filter) =>
+            (await Ask(git, ["for-each-ref", "--format=%(refname:strip=2)", .. filter, "refs/tags"], cancellation))
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries);
+    }
+
     /// <param name="id">The full id of a commit.</param>
     public static async Task<GitCommitDetails> ReadDetails(GitContext git, string id, CancellationToken cancellation)
     {

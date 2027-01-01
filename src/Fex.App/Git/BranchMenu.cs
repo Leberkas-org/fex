@@ -61,6 +61,10 @@ public sealed class BranchMenu : StackPanel
 
         NewBranch = Command("New branch...", null, () => _ = commands.CreateBranch());
         NewBranch.IsEnabled = commands.CanSwitch;
+        NewVersion = Command("New version...", null, () => _ = commands.CreateVersion());
+        NewVersion.IsEnabled = commands.CanCreateVersion;
+        NewTag = Command("New tag...", null, () => _ = commands.CreateTag());
+        NewTag.IsEnabled = commands.CanTag;
         var approved = settings.AreHooksApproved(state.Root);
         Hooks = Command("Always run hooks here", approved, () => settings.ApproveHooks(state.Root, !approved));
         var pictures = settings.Current.ProfilePictures == true;
@@ -70,7 +74,7 @@ public sealed class BranchMenu : StackPanel
         [
             Filter, Branches,
             new Border { Height = 1, Margin = new Thickness(0, 4) }.Themed(Border.BackgroundProperty, "Line"),
-            NewBranch, Hooks, Pictures,
+            NewBranch, NewVersion, NewTag, Hooks, Pictures,
         ]);
         if (state.Origin is { } origin)
             Children.Insert(Children.IndexOf(NewBranch), Origin = OriginEntry(origin));
@@ -85,6 +89,10 @@ public sealed class BranchMenu : StackPanel
     internal Button? Origin { get; }
 
     internal Button NewBranch { get; }
+
+    internal Button NewVersion { get; }
+
+    internal Button NewTag { get; }
 
     internal Button Hooks { get; }
 

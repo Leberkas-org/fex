@@ -133,7 +133,7 @@ public sealed class GitCommandTests : IDisposable, ICommandMonitor
         Assert.IsType<GitResult.Stopped>(await Run(new GitCommand.Pull()));
 
         Assert.Equal([new GitChange("a", GitChangeKind.Conflict)], await Changes());
-        foreach (var command in new GitCommand[] { new GitCommand.Pull(), new GitCommand.CreateBranch("x"), new GitCommand.Switch("refs/heads/main") })
+        foreach (var command in new GitCommand[] { new GitCommand.Pull(), new GitCommand.CreateBranch("x"), new GitCommand.CreateTag("x", own), new GitCommand.Switch("refs/heads/main") })
             Assert.Contains("unfinished", await Fails(command));
 
         await Do(new GitCommand.Abort());
@@ -210,6 +210,94 @@ public sealed class GitCommandTests : IDisposable, ICommandMonitor
         Assert.Equal("feature/x", _box.Git(_box.Repo, "branch", "--show-current"));
         Assert.Equal(id, Head());
         Assert.Equal("changed", File.ReadAllText(Path.Combine(_box.Repo, "a")));
+    }
+
+    // Tags. GitPushTests has those that are pushed.
+
+    private string Tags(string? repo = null) =>
+        _box.Git(repo ?? _box.Repo, "for-each-ref", "--format=%(refname:strip=2) %(objecttype) %(objectname)", "refs/tags");
+
+    [Fact]
+    public async Task Tag_is_created_at_any_commit()
+    {
+        var first = _box.Init().Commit("a");
+        var second = _box.Commit("b");
+        _box.Write("a", "changed");
+
+        // Git would ask for a message to sign.
+        _box.Git(_box.Repo, "config", "tag.gpgSign", "true");
+        await Do(new GitCommand.CreateTag(" v0.1.0 ", second));
+        await Do(new GitCommand.CreateTag("some/older", first));
+
+        Assert.Equal($"some/older commit {first}\nv0.1.0 commit {second}", Tags());
+        Assert.Equal((second, "main", "M a"), (Head(), _box.Git(_box.Repo, "branch", "--show-current"), Status().Trim()));
+    }
+
+    [Theory]
+    [InlineData("with space", "cannot be the name")]
+    [InlineData("-d", "cannot be the name")]
+    [InlineData("a..b", "cannot be the name")]
+    [InlineData("/a", "cannot be the name")]
+    [InlineData("", "cannot be the name")]
+    [InlineData("taken", "already a tag named 'taken'")]
+    [InlineData("TAKEN", "already a tag named 'taken'")]
+    [InlineData("file", "already a tag named 'file'")]
+    public async Task Tag_names_are_checked(string name, string reason)
+    {
+        var id = _box.Init().Commit("a");
+        _box.Git(_box.Repo, "tag", "taken");
+        _box.Git(_box.Repo, "tag", "file", "HEAD:a");
+        var before = Tags();
+
+        Assert.Contains(reason, await Fails(new GitCommand.CreateTag(name, id)));
+
+        Assert.Equal(before, Tags());
+    }
+
+    [Fact]
+    public async Task Existing_tag_stays_at_its_commit()
+    {
+        _box.Init().Commit("a");
+        _box.Git(_box.Repo, "tag", "v1");
+        _box.Git(_box.Repo, "remote", "add", "origin", "https://example.invalid/x.git");
+        var before = Tags();
+
+        Assert.Contains("already a tag", await Fails(new GitCommand.CreateTag("v1", _box.Commit("b"), "origin", UnpushedCommit.Push)));
+
+        Assert.Equal(before, Tags());
+    }
+
+    [Fact]
+    public async Task Hooks_of_a_tag_need_approval()
+    {
+        var id = _box.Init().Commit("a");
+        _box.Hook("reference-transaction");
+
+        Assert.Equal(["reference-transaction"], Assert.IsType<GitResult.AskAboutHooks>(await Run(new GitCommand.CreateTag("x", id))).Hooks.Names);
+        Assert.Equal("", Tags());
+        Assert.IsType<GitResult.Done>(await Run(new GitCommand.CreateTag("x", id), HookAnswer.Skip));
+        Assert.Equal("", _box.Marks());
+        Assert.IsType<GitResult.Done>(await Run(new GitCommand.CreateTag("y", id), HookAnswer.Run));
+        Assert.Equal("reference-transaction", _box.Marks());
+    }
+
+    /// <summary>All of this ends before anything is pushed.</summary>
+    [Fact]
+    public async Task Commit_of_a_pushed_tag_should_be_on_the_server()
+    {
+        Cloned();
+        var id = _box.Commit("b");
+
+        Assert.IsType<GitResult.AskAboutUnpushed>(await Run(new GitCommand.CreateTag("x", id, "origin")));
+        Assert.Contains("Push the branch first", await Fails(new GitCommand.CreateTag("x", id, "origin", UnpushedCommit.Refuse)));
+        Assert.Contains("no longer exists", await Fails(new GitCommand.CreateTag("x", id, "other")));
+
+        // The next question shows that the first one is answered, or not asked for a commit that is there.
+        _box.Hook("pre-push");
+        Assert.IsType<GitResult.AskAboutHooks>(await Run(new GitCommand.CreateTag("x", id, "origin", UnpushedCommit.Push)));
+        var known = _box.Git(_box.Repo, "rev-parse", "origin/main");
+        Assert.IsType<GitResult.AskAboutHooks>(await Run(new GitCommand.CreateTag("x", known, "origin", UnpushedCommit.Refuse)));
+        Assert.Equal("", Tags());
     }
 
     // Commit
@@ -303,6 +391,8 @@ public sealed class GitCommandTests : IDisposable, ICommandMonitor
         { "push", "pre-push reference-transaction" },
         { "switch", "post-checkout reference-transaction" },
         { "create", "post-checkout reference-transaction" },
+        { "tag", "reference-transaction" },
+        { "tag and push", "pre-push reference-transaction" },
         { "commit", "post-commit pre-commit reference-transaction" },
         { "abort", "post-checkout post-merge reference-transaction" },
     };
@@ -322,6 +412,8 @@ public sealed class GitCommandTests : IDisposable, ICommandMonitor
             "push" => new GitCommand.Push(),
             "switch" => new GitCommand.Switch("refs/heads/x"),
             "create" => new GitCommand.CreateBranch("x"),
+            "tag" => new GitCommand.CreateTag("x", ""),
+            "tag and push" => new GitCommand.CreateTag("x", "", "origin"),
             "commit" => new GitCommand.Commit([], ""),
             _ => new GitCommand.Abort(),
         };

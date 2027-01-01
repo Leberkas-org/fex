@@ -34,7 +34,7 @@ internal sealed class GitCommands(
             var head = await GitReader.ReadHead(git, cancellation);
             var operation = folders.FindOperation();
             if (operation != GitOperation.None
-                && command is GitCommand.Pull or GitCommand.Switch or GitCommand.CreateBranch or GitCommand.Commit)
+                && command is GitCommand.Pull or GitCommand.Switch or GitCommand.CreateBranch or GitCommand.CreateTag or GitCommand.Commit)
                 return new GitResult.Failed("Another operation in this repository is unfinished. Finish or abort it first.");
 
             await (command switch
@@ -44,6 +44,7 @@ internal sealed class GitCommands(
                 GitCommand.Push push => Push(git, push, head),
                 GitCommand.Switch change => Switch(git, change, head),
                 GitCommand.CreateBranch create => Create(git, create),
+                GitCommand.CreateTag tag => CreateTag(git, tag),
                 GitCommand.Commit commit => Commit(git, commit),
                 GitCommand.Abort => Abort(git, command, operation),
                 GitCommand.SetOrigin origin => SetOrigin(git, origin),
@@ -205,19 +206,10 @@ internal sealed class GitCommands(
             [var only] => only,
             _ => throw new ResultException(new GitResult.AskForRemote(remotes)),
         };
-        var addresses = await Addresses(git, remote, push: true);
-        var isLocal = addresses.All(IsLocal);
-        if (!isLocal && addresses.Any(IsLocal))
-            throw Fail($"The remote '{remote}' has addresses on this computer and on a server. fex cannot push to both at once.");
-
-        AskAboutHooks(git, command, isLocal ? await HooksOfReceivers(addresses) : null);
+        var (isLocal, hooks) = await CheckReceiver(git, remote);
+        AskAboutHooks(git, command, hooks);
         var target = hasUpstream ? head.UpstreamBranch! : $"refs/heads/{branch}";
-        var output = await git.Command(
-        [
-            "push", "--progress", "--porcelain", "--no-force", "--no-recurse-submodules", .. isLocal ? [ReceivePack()] : (IEnumerable<string>)[],
-            .. hasUpstream ? [] : (IEnumerable<string>)["--set-upstream"],
-            "--end-of-options", remote, $"refs/heads/{branch}:{target}",
-        ], _hooks, cancellation, new GitCall(Progress: Report));
+        var output = await Send(git, remote, isLocal, hasUpstream ? [] : ["--set-upstream"], $"refs/heads/{branch}:{target}");
         if (output.IsOk)
             return;
         cancellation.ThrowIfCancellationRequested();
@@ -227,6 +219,24 @@ internal sealed class GitCommands(
             message = "The branch on the server has commits that are missing here. Pull first, then push again.\n" + message;
         throw Fail(message);
     }
+
+    /// <summary>Whether git runs the receiving side here, and the hooks it would then run there.</summary>
+    private async Task<(bool IsLocal, RepositoryHooks? Hooks)> CheckReceiver(GitContext git, string remote)
+    {
+        var addresses = await Addresses(git, remote, push: true);
+        var isLocal = addresses.All(IsLocal);
+        if (!isLocal && addresses.Any(IsLocal))
+            throw Fail($"The remote '{remote}' has addresses on this computer and on a server. fex cannot push to both at once.");
+        return (isLocal, isLocal ? await HooksOfReceivers(addresses) : null);
+    }
+
+    /// <summary>Pushes one branch or tag, and never overwrites what the server has.</summary>
+    private Task<GitOutput> Send(GitContext git, string remote, bool isLocal, IReadOnlyList<string> options, string references) =>
+        git.Command(
+        [
+            "push", "--progress", "--porcelain", "--no-force", "--no-recurse-submodules", .. isLocal ? [ReceivePack()] : (IEnumerable<string>)[],
+            .. options, "--end-of-options", remote, references,
+        ], _hooks, cancellation, new GitCall(Progress: Report));
 
     /// <summary>
     /// Git also runs the receiving side for a repository on this computer, with that one's settings. It needs the same rules.
@@ -299,6 +309,105 @@ internal sealed class GitCommands(
         monitor.BeginChanges();
         await Do(git, ["switch", "--quiet", "--no-recurse-submodules", "--create", name]);
     }
+
+    // Tags
+
+    private async Task CreateTag(GitContext git, GitCommand.CreateTag command)
+    {
+        var name = command.Name.Trim();
+        var reference = $"refs/tags/{name}";
+        if (name.StartsWith('-') || !(await git.Read(["check-ref-format", reference], cancellation)).IsOk)
+            throw Fail($"'{name}' cannot be the name of a tag. Spaces and some special characters are not allowed.");
+        var exists = await CheckExisting(git, command, name);
+
+        var receiver = default((bool IsLocal, RepositoryHooks? Hooks));
+        if (command.Remote is { } remote)
+        {
+            if (!Remotes(git).Contains(remote))
+                throw Fail($"The remote '{remote}' no longer exists.");
+            receiver = await CheckReceiver(git, remote);
+            if (command.Unpushed != UnpushedCommit.Push && !await IsOnServer(git, command.Target, remote))
+            {
+                throw command.Unpushed == UnpushedCommit.Ask
+                    ? new ResultException(new GitResult.AskAboutUnpushed())
+                    : Fail($"The commit {GitHead.ShortId(command.Target)} is not on '{remote}' yet. Push the branch first, then try again.");
+            }
+        }
+
+        AskAboutHooks(git, command, receiver.Hooks);
+        cancellation.ThrowIfCancellationRequested();
+        if (!exists)
+        {
+            // Settings can ask for a signature, which would need a message. This takes only a moment, so it is not cancelled halfway.
+            var output = await git.Command(
+                ["tag", "--no-sign", "--end-of-options", name, command.Target], _hooks, CancellationToken.None);
+            if (!output.IsOk)
+                throw Fail(GitMessages.Clean(output.Error));
+        }
+
+        if (command.Remote is not null)
+            await PushTag(git, command.Remote, receiver.IsLocal, name, exists ? null : command.Target);
+    }
+
+    /// <summary>Whether the very same tag is here already, which then only has to be pushed.</summary>
+    private async Task<bool> CheckExisting(GitContext git, GitCommand.CreateTag command, string name)
+    {
+        // Also those that do not lead to a commit, which the app does not show.
+        const string start = "refs/tags/";
+        var names = (await GitReader.Ask(git, ["for-each-ref", "--format=%(refname)", start], cancellation))
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(n => n[start.Length..]).ToList();
+
+        // Windows does not distinguish names that differ only in case.
+        if ((names.Find(n => n == name) ?? names.Find(n => n.Equals(name, StringComparison.OrdinalIgnoreCase))) is not { } same)
+            return false;
+        if (same == name && command.Remote is not null)
+        {
+            var target = await git.Read(["rev-parse", "--verify", "-q", $"{start}{name}^{{commit}}"], cancellation);
+            if (target.IsOk && target.Text.Trim() == command.Target)
+                return true;
+        }
+
+        throw Fail($"There is already a tag named '{same}'.");
+    }
+
+    /// <summary>As far as the last contact with the server has shown.</summary>
+    private async Task<bool> IsOnServer(GitContext git, string commit, string remote) =>
+        (await GitReader.Ask(
+            git, ["for-each-ref", "--count=1", "--format=%(refname)", $"--contains={commit}", $"refs/remotes/{remote}/"], cancellation)).Length > 0;
+
+    /// <param name="created">The commit, if the tag was created just now.</param>
+    private async Task PushTag(GitContext git, string remote, bool isLocal, string name, string? created)
+    {
+        var reference = $"refs/tags/{name}";
+        GitOutput output;
+        try
+        {
+            output = await Send(git, remote, isLocal, ["--no-follow-tags"], $"{reference}:{reference}");
+        }
+        catch (OperationCanceledException)
+        {
+            throw Fail($"The push was cancelled. {HowToRepeat(name)}");
+        }
+
+        if (output.IsOk)
+        {
+            if (output.Text.Split('\n').Any(l => l.StartsWith("=\t", StringComparison.Ordinal)))
+                throw Fail($"The tag '{name}' is already on '{remote}'.");
+            return;
+        }
+
+        if (!output.Text.Contains("[rejected] (already exists)", StringComparison.Ordinal))
+            throw Fail($"The tag '{name}' was not pushed. {HowToRepeat(name)}\n{GitMessages.Clean(output.Error)}");
+
+        // The own tag would only get in the way of the one on the server. Git deletes it only if it is still the same.
+        var isGone = created is not null
+            && (await git.Command(["update-ref", "-d", reference, created], _hooks, CancellationToken.None)).IsOk;
+        throw Fail($"There is already another tag named '{name}' on '{remote}', which was not changed. "
+            + (isGone ? "Fetch to see it here." : "Yours is still here."));
+    }
+
+    private static string HowToRepeat(string name) =>
+        $"It is still here. To push it, create '{name}' again at the same commit.";
 
     private async Task Abort(GitContext git, GitCommand command, GitOperation operation)
     {

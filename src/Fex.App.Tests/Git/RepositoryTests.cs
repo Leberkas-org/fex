@@ -583,6 +583,234 @@ public sealed class RepositoryCommandTests : RepositoryTestBase
         await create;
     }
 
+    // Tags. Only the test that needs FEX_PUSH_TESTS gets as far as a push.
+
+    private string Tags() => Git.Git(Git.Repo, "for-each-ref", "--format=%(refname:strip=2) %(objectname)", "refs/tags");
+
+    /// <summary>With a remote that knows the branch, and whose server does not exist.</summary>
+    private string InitWithRemote(string name = "origin")
+    {
+        var id = Git.Init().Commit("a");
+        Git.Git(Git.Repo, "remote", "add", name, Path.Combine(Git.Path, "missing"));
+        Git.Git(Git.Repo, "update-ref", $"refs/remotes/{name}/main", id);
+        return id;
+    }
+
+    /// <summary>The dialog closes before the key is released.</summary>
+    private static void PressDown(Window dialog, Key key)
+    {
+        dialog.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static async Task ChooseInMenu(ExplorerWindow window, Func<BranchMenu, Button> button)
+    {
+        await WaitFor(() => window.Git.CanTag, "ready");
+        Click(window.CommandBar.Branch);
+        Click(button(window.CommandBar.OpenMenu!));
+    }
+
+    [AvaloniaFact]
+    public async Task New_version_is_suggested_and_explained()
+    {
+        // Nothing else shows the changes.
+        Settings.Update(s => s with { ShowPreviewPane = false, StatusBar = new() { ShowChanges = false } });
+        var id = InitWithRemote();
+        Git.Git(Git.Repo, "tag", "v0.9.0");
+        Git.Git(Git.Repo, "tag", "v0.10.0");
+        Git.Write("a", "changed");
+        var window = await OpenRepo();
+        await Until(window, s => s.Remotes.Count == 1, "remote");
+
+        await ChooseInMenu(window, m => m.NewVersion);
+        var dialog = await Dialog<TagWindow>(window);
+        Assert.Equal("0.10.1", dialog.Input.Text);
+        Assert.Contains("The latest version is v0.10.0. There are no commits since then.", Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dialog).OfType<TextBlock>().Select(t => t.Text));
+        Assert.Equal($"Creates v0.10.1 at {id[..7]} and pushes it to origin. This may start a release.", dialog.Consequence);
+        Assert.Equal("Version, such as 0.1.0", Avalonia.Automation.AutomationProperties.GetName(dialog.Input));
+        Assert.True(dialog.Push.IsDefault && !dialog.CreateOnly.IsVisible);
+        await WaitFor(() => dialog.HasChanges, "the hint about changes");
+
+        dialog.Input.Text = "0.11";
+        Assert.False(dialog.Push.IsEnabled);
+        Assert.StartsWith("Enter three numbers", dialog.Consequence);
+        dialog.Input.Text = "v0.11.0";
+        Assert.StartsWith("Creates v0.11.0 at", dialog.Consequence);
+        PressDown(dialog, Key.Escape);
+        await WaitFor(() => window.OwnedWindows.Count == 0, "cancelled");
+        Assert.DoesNotContain("v0.11.0", Tags());
+    }
+
+    /// <summary>Starts a push, but to a folder that does not exist.</summary>
+    [AvaloniaFact(
+        Skip = "Starts a push. Set FEX_PUSH_TESTS=1 to allow it.", SkipType = typeof(GitSandbox), SkipUnless = nameof(GitSandbox.IsPushAllowed))]
+    public async Task Failed_push_of_a_version_says_how_to_repeat_it()
+    {
+        var id = InitWithRemote();
+        var window = await OpenRepo();
+        await Until(window, s => s.Remotes.Count == 1, "remote");
+
+        await ChooseInMenu(window, m => m.NewVersion);
+        var dialog = await Dialog<TagWindow>(window);
+        Assert.Equal("0.1.0", dialog.Input.Text);
+
+        // The commit was fixed when the dialog opened.
+        Git.Commit("b");
+        await Until(window, s => s.Head!.Commit != id, "another commit");
+        PressDown(dialog, Key.Enter);
+
+        await WaitFor(() => window.ErrorText?.Contains("create 'v0.1.0' again", StringComparison.Ordinal) == true, "the reason");
+        Assert.Equal($"v0.1.0 {id}", Tags());
+    }
+
+    [AvaloniaFact]
+    public async Task Version_needs_a_pushed_commit_and_a_remote()
+    {
+        Git.Init().Commit("a");
+        var window = await OpenRepo();
+        Click(window.CommandBar.Branch);
+        Assert.False(window.CommandBar.OpenMenu!.NewVersion.IsEnabled);
+        Assert.True(window.CommandBar.OpenMenu.NewTag.IsEnabled);
+        window.CommandBar.OpenMenu.Choose(new("main", "refs/heads/main", IsCurrent: true));
+
+        Git.Git(Git.Repo, "remote", "add", "one", Path.Combine(Git.Path, "missing"));
+        Git.Git(Git.Repo, "remote", "add", "two", Path.Combine(Git.Path, "missing"));
+        await Until(window, s => s.Remotes.Count == 2, "remotes");
+        await ChooseInMenu(window, m => m.NewVersion);
+        Click((await Dialog<ChoiceWindow>(window)).Answers[2]);
+        await WaitFor(() => window.OwnedWindows.Count == 0, "cancelled");
+
+        await ChooseInMenu(window, m => m.NewVersion);
+        Click((await Dialog<ChoiceWindow>(window)).Answers[1]);
+        await WaitFor(() => window.OwnedWindows is [TagWindow], "the dialog");
+        var dialog = (TagWindow)window.OwnedWindows[0];
+        Assert.Contains("pushes it to two", dialog.Consequence);
+        Click(dialog.Push);
+        await WaitFor(() => window.ErrorText?.Contains("Push the branch first", StringComparison.Ordinal) == true, "the reason");
+        Assert.Equal("", Tags());
+    }
+
+    [AvaloniaFact]
+    public async Task Version_follows_from_the_commits()
+    {
+        InitWithRemote();
+        Git.Git(Git.Repo, "tag", "v0.1.0");
+        Git.Commit("a", "docs: nobody sees it");
+        Git.Commit("a", "fix: repaired");
+        Git.Commit("a", "feat: new");
+        var window = await OpenRepo();
+        await Until(window, s => s.Remotes.Count == 1, "remote");
+
+        // A second click while the commits are read changes nothing.
+        await WaitFor(() => window.Git.CanCreateVersion, "ready");
+        _ = window.Git.CreateVersion();
+        _ = window.Git.CreateVersion();
+        var dialog = await Dialog<TagWindow>(window);
+        await Task.Delay(200);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Single(window.OwnedWindows);
+
+        Assert.Equal("0.2.0", dialog.Input.Text);
+        var texts = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dialog).OfType<TextBlock>().Select(t => t.Text).ToList();
+        Assert.Contains("The latest version is v0.1.0. Since then: 1 feature, 1 fix and 1 other commit.", texts);
+        Assert.Contains("Feature: new\nFix: repaired", texts);
+        PressDown(dialog, Key.Escape);
+    }
+
+    [Theory]
+    [InlineData("feat!", "The latest version is v1.0.0. Since then: 1 breaking change.")]
+    [InlineData("fix fix", "The latest version is v1.0.0. Since then: 2 fixes.")]
+    [InlineData("docs test", "The latest version is v1.0.0. Since then: 2 commits, but by their prefixes nothing that users notice.")]
+    [InlineData("a b c", "The latest version is v1.0.0. Since then: 3 commits.")]
+    [InlineData("fix a docs", "The latest version is v1.0.0. Since then: 1 fix and 2 other commits.")]
+    public void Changes_are_summed_up(string types, string expected)
+    {
+        var changes = types.Split(' ').Select(t => VersionChange.Of($"{t}: x", "")).ToList();
+        Assert.Equal(expected, TagWindow.Summary(VersionHistory.Of(TagVersion.Parse("1.0.0"), changes, [])));
+    }
+
+    [Fact]
+    public void Long_list_of_changes_ends_somewhere()
+    {
+        var lines = TagWindow.Lines([.. Enumerable.Repeat(new VersionChange(ChangeKind.Fix, "x"), 150), new(ChangeKind.Breaking, "y")]);
+        Assert.Equal(("Breaking: y", "and 51 more", 101), (lines[0], lines[^1], lines.Count));
+    }
+
+    [AvaloniaFact]
+    public async Task Tag_can_stay_here()
+    {
+        var id = Git.Init().Commit("a");
+        var window = await OpenRepo();
+        await ChooseInMenu(window, m => m.NewTag);
+        var dialog = await Dialog<TagWindow>(window);
+        Assert.True(dialog.CreateOnly.IsDefault && !dialog.Push.IsVisible && !dialog.CreateOnly.IsEnabled);
+        dialog.Input.Text = "one";
+        Assert.Equal($"Creates one at {id[..7]}.", dialog.Consequence);
+        PressDown(dialog, Key.Enter);
+        await Until(window, s => s.References.Any(r => r is { Kind: GitReferenceKind.Tag, Name: "one" }), "the tag");
+        Assert.Null(window.ErrorText);
+
+        await ChooseInMenu(window, m => m.NewTag);
+        dialog = await Dialog<TagWindow>(window);
+        dialog.Input.Text = "ONE";
+        Click(dialog.CreateOnly);
+        await WaitFor(() => window.ErrorText == "There is already a tag named 'one'.", "the reason");
+        Assert.Equal($"one {id}", Tags());
+    }
+
+    /// <summary>Cancels, so nothing is pushed.</summary>
+    [AvaloniaFact]
+    public async Task Pushing_a_tag_asks_about_the_remote_and_an_unpushed_commit()
+    {
+        Git.Init().Commit("a");
+        foreach (var name in new[] { "one", "two" })
+            Git.Git(Git.Repo, "remote", "add", name, Path.Combine(Git.Path, "missing"));
+        var window = await OpenRepo();
+        await Until(window, s => s.Remotes.Count == 2, "remotes");
+
+        await ChooseInMenu(window, m => m.NewTag);
+        var dialog = await Dialog<TagWindow>(window);
+        dialog.Input.Text = "x";
+        Assert.Contains("the remote you choose next", dialog.Consequence);
+        Assert.True(dialog.CreateOnly.IsVisible);
+        Click(dialog.Push);
+        await WaitFor(() => window.OwnedWindows is [ChoiceWindow], "the remotes");
+        Click(((ChoiceWindow)window.OwnedWindows[0]).Answers[0]);
+        await WaitFor(() => window.OwnedWindows is [MessageWindow], "the question");
+        Click(((MessageWindow)window.OwnedWindows[0]).No);
+        await WaitFor(() => window.OwnedWindows.Count == 0 && window.Git.CanTag, "cancelled");
+        Assert.Null(window.ErrorText);
+        Assert.Equal("", Tags());
+    }
+
+    [AvaloniaFact]
+    public async Task Older_commit_can_be_tagged()
+    {
+        var first = Git.Init().Commit("a", "first");
+        Git.Commit("a", "second");
+        var window = await OpenRepo();
+        var (history, details) = (window.RepositoryPane.History, window.RepositoryPane.Details);
+        await WaitFor(() => history.History.Commits.Count == 2, "history");
+        history.Select(1);
+        await WaitFor(() => details.ShownText?.EndsWith("New a", StringComparison.Ordinal) == true, "details");
+
+        Click(details.TagButton!);
+        var dialog = await Dialog<TagWindow>(window);
+        dialog.Input.Text = "older";
+        Click(dialog.CreateOnly);
+        await Until(window, s => s.References.Any(r => r.Name == "older" && r.Commit == first), "the tag");
+        var peer = (HistoryAutomationPeer)ControlAutomationPeer.CreatePeerForElement(history);
+        await WaitFor(() => peer.GetSelection().Single().GetName().EndsWith("older", StringComparison.Ordinal), "its name in the history");
+
+        // Not during an unfinished merge.
+        Git.Git(Git.Repo, "switch", "-q", "-c", "other", first);
+        Git.Commit("a");
+        Git.TryGit(Git.Repo, "merge", "main");
+        await WaitFor(() => !details.TagButton!.IsEnabled, "disabled");
+        Git.Git(Git.Repo, "merge", "--abort");
+        await WaitFor(() => details.TagButton!.IsEnabled, "enabled again");
+    }
+
     [AvaloniaFact]
     public async Task Origin_is_shown_and_opens_in_the_browser()
     {

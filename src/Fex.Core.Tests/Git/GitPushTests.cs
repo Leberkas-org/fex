@@ -20,7 +20,7 @@ public sealed class GitPushTests : IDisposable, ICommandMonitor
         _box.Init().Commit("a");
     }
 
-    public static bool IsAllowed => Environment.GetEnvironmentVariable("FEX_PUSH_TESTS") == "1";
+    public static bool IsAllowed => GitSandbox.IsPushAllowed;
 
     public void Dispose() => _box.Dispose();
 
@@ -125,5 +125,124 @@ public sealed class GitPushTests : IDisposable, ICommandMonitor
         _box.Marks();
         Assert.IsType<GitResult.Done>(await Push(answer: HookAnswer.Run));
         Assert.Equal("post-receive pre-push", _box.Marks());
+    }
+
+    // Tags
+
+    private Task<GitResult> Tag(
+        string name, string? target = null, HookAnswer answer = HookAnswer.None, UnpushedCommit unpushed = UnpushedCommit.Refuse,
+        CancellationToken cancellation = default) =>
+        new GitCommands(_box.Runner, GitFolders.Find(_box.Repo)!, answer, false, this, cancellation)
+            .Run(new GitCommand.CreateTag(name, target ?? Main(_box.Repo), "origin", unpushed));
+
+    private async Task<string> TagFails(string name, string? target = null, CancellationToken cancellation = default) =>
+        Assert.IsType<GitResult.Failed>(await Tag(name, target, cancellation: cancellation)).Message;
+
+    private string Tags(string repo) => _box.Git(repo, "for-each-ref", "--format=%(refname:strip=2) %(objectname)", "refs/tags");
+
+    [Fact(Skip = Reason, SkipUnless = nameof(IsAllowed))]
+    public async Task Only_the_new_tag_is_pushed()
+    {
+        AddOrigin();
+        Assert.IsType<GitResult.Done>(await Push());
+        _box.Git(_box.Repo, "tag", "-a", "-m", "x", "other");
+        _box.Git(_box.Repo, "config", "push.followTags", "true");
+
+        Assert.IsType<GitResult.Done>(await Tag("v0.1.0"));
+
+        Assert.Equal($"v0.1.0 {Main(_box.Repo)}", Tags(_server));
+        Assert.Contains("already on 'origin'", await TagFails("v0.1.0"));
+        Assert.Equal($"v0.1.0 {Main(_box.Repo)}", Tags(_server));
+    }
+
+    [Fact(Skip = Reason, SkipUnless = nameof(IsAllowed))]
+    public async Task Tag_of_an_unpushed_commit_leaves_the_branch()
+    {
+        AddOrigin();
+        Assert.IsType<GitResult.Done>(await Push());
+        var before = Main(_server);
+        var id = _box.Commit("b");
+
+        Assert.IsType<GitResult.Done>(await Tag("x", unpushed: UnpushedCommit.Push));
+
+        Assert.Equal((before, $"x {id}"), (Main(_server), Tags(_server)));
+    }
+
+    [Fact(Skip = Reason, SkipUnless = nameof(IsAllowed))]
+    public async Task Failed_push_of_a_tag_can_be_repeated()
+    {
+        AddOrigin();
+        Assert.IsType<GitResult.Done>(await Push());
+        _box.Git(_box.Repo, "remote", "set-url", "origin", Path.Combine(_box.Path, "missing"));
+
+        var message = await TagFails("v0.1.0");
+
+        Assert.Contains("create 'v0.1.0' again", message);
+        Assert.Contains("missing", message);
+        Assert.Equal($"v0.1.0 {Main(_box.Repo)}", Tags(_box.Repo));
+        _box.Git(_box.Repo, "remote", "set-url", "origin", _server);
+        Assert.IsType<GitResult.Done>(await Tag("v0.1.0"));
+        Assert.Equal(Tags(_box.Repo), Tags(_server));
+    }
+
+    [Theory(Skip = Reason, SkipUnless = nameof(IsAllowed))]
+    [InlineData(null, null)]
+    [InlineData("remote.origin.push", "+refs/tags/*:refs/tags/*")]
+    [InlineData("remote.origin.mirror", "true")]
+    public async Task Tags_on_the_server_are_never_overwritten(string? key, string? value)
+    {
+        AddOrigin();
+        Assert.IsType<GitResult.Done>(await Push());
+        _box.Git(_server, "tag", "v0.1.0", "main");
+        var theirs = Tags(_server);
+        _box.Commit("b");
+        Assert.IsType<GitResult.Done>(await Push());
+        if (key is not null)
+            _box.Git(_box.Repo, "config", key, value!);
+
+        Assert.Contains("already another tag named 'v0.1.0' on 'origin'", await TagFails("v0.1.0"));
+        Assert.Equal((theirs, ""), (Tags(_server), Tags(_box.Repo)));
+
+        // A tag that was here before stays.
+        _box.Git(_box.Repo, "tag", "v0.1.0");
+        Assert.Contains("still here", await TagFails("v0.1.0"));
+        Assert.Equal((theirs, $"v0.1.0 {Main(_box.Repo)}"), (Tags(_server), Tags(_box.Repo)));
+    }
+
+    [Fact(Skip = Reason, SkipUnless = nameof(IsAllowed))]
+    public async Task Hooks_on_both_sides_of_a_tag_need_approval()
+    {
+        AddOrigin();
+        Assert.IsType<GitResult.Done>(await Push());
+        _box.Hook("pre-push");
+        _box.Hook("post-receive", Path.Combine(_server, "hooks"));
+
+        Assert.Equal(["pre-push", "post-receive"], Assert.IsType<GitResult.AskAboutHooks>(await Tag("x")).Hooks.Names);
+        Assert.Equal("", Tags(_box.Repo));
+        Assert.IsType<GitResult.Done>(await Tag("x", answer: HookAnswer.Skip));
+        Assert.Equal("", _box.Marks());
+        Assert.IsType<GitResult.Done>(await Tag("y", answer: HookAnswer.Run));
+        Assert.Equal("post-receive pre-push", _box.Marks());
+    }
+
+    [Fact(Skip = Reason, SkipUnless = nameof(IsAllowed))]
+    public async Task Cancelled_push_of_a_tag_can_be_repeated()
+    {
+        AddOrigin();
+        Assert.IsType<GitResult.Done>(await Push());
+
+        // A connection that never answers.
+        using var silent = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        silent.Start();
+        _box.Git(_box.Repo, "remote", "set-url", "origin", $"http://localhost:{((System.Net.IPEndPoint)silent.LocalEndpoint).Port}/x");
+        using var cancellation = new CancellationTokenSource();
+        var tag = TagFails("x", cancellation: cancellation.Token);
+        using var client = await silent.AcceptTcpClientAsync();
+        cancellation.Cancel();
+
+        Assert.Contains("cancelled", await tag);
+        Assert.Equal($"x {Main(_box.Repo)}", Tags(_box.Repo));
+        _box.Git(_box.Repo, "remote", "set-url", "origin", _server);
+        Assert.IsType<GitResult.Done>(await Tag("x"));
     }
 }

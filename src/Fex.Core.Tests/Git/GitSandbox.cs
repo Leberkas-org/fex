@@ -40,6 +40,9 @@ public sealed class GitSandbox : IDisposable
         Runner = NewRunner();
     }
 
+    /// <summary>Whether whoever starts the tests allows those that push between temporary folders.</summary>
+    public static bool IsPushAllowed => System.Environment.GetEnvironmentVariable("FEX_PUSH_TESTS") == "1";
+
     public string Path => _temp.Path;
 
     public string GlobalFile => System.IO.Path.Combine(Path, "global");

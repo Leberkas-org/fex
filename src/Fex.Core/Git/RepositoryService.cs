@@ -18,6 +18,9 @@ public interface IRepositorySession : IDisposable
     /// <exception cref="GitException" />
     Task<GitCommitDetails> ReadDetails(string commit, CancellationToken cancellation);
 
+    /// <exception cref="GitException" />
+    Task<VersionHistory> ReadVersionHistory(string commit, CancellationToken cancellation);
+
     /// <param name="answer">What the user said after <see cref="GitResult.AskAboutHooks"/>.</param>
     Task<GitResult> Run(GitCommand command, HookAnswer answer = HookAnswer.None);
 
@@ -119,7 +122,13 @@ public sealed class RepositoryService
 
         public void Cancel() => Send(new RepositoryActor.Cancel());
 
-        public async Task<GitCommitDetails> ReadDetails(string commit, CancellationToken cancellation)
+        public Task<GitCommitDetails> ReadDetails(string commit, CancellationToken cancellation) =>
+            Read(git => GitReader.ReadDetails(git, commit, cancellation), cancellation);
+
+        public Task<VersionHistory> ReadVersionHistory(string commit, CancellationToken cancellation) =>
+            Read(git => GitReader.ReadVersionHistory(git, commit, cancellation), cancellation);
+
+        private async Task<T> Read<T>(Func<GitContext, Task<T>> read, CancellationToken cancellation)
         {
             var folders = await _found.Task.WaitAsync(cancellation) ?? throw new GitException("There is no repository here.");
 
@@ -127,7 +136,7 @@ public sealed class RepositoryService
             return await Task.Run(async () =>
             {
                 var git = await service._runner.Open(folders.Root, cancellation);
-                return await GitReader.ReadDetails(git, commit, cancellation);
+                return await read(git);
             }, cancellation);
         }
 

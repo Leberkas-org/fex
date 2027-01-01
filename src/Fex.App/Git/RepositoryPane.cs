@@ -66,7 +66,7 @@ public sealed class RepositoryPane : Panel
             if (_draft is not null && History.Scroll.IsEffectivelyVisible)
                 _draft.HistoryOffset = History.Scroll.Offset.Y;
         };
-        Details = new CommitDetailsView(portraits);
+        Details = new CommitDetailsView(portraits, commit => _ = _commands.CreateTag(commit));
         _noCommits = new TextBlock { Margin = new Thickness(16), HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap }
             .Themed(TextBlock.ForegroundProperty, "SecondaryText");
         DockPanel.SetDock(Details, Dock.Bottom);
@@ -129,6 +129,7 @@ public sealed class RepositoryPane : Panel
         _problem.Text = state.Problem;
         _problem.IsVisible = state.Problem is not null;
         UpdateConflict(state);
+        Details.CanTag = _commands.CanTag;
 
         var isOther = _draft != _model.Draft;
         _draft = null;

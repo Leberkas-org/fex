@@ -29,7 +29,7 @@ public sealed class RepositoryModel(RepositoryService service, SettingsStore set
     private string? _root;
     private Location? _location;
     private int _search;
-    private bool _isVisible, _isCovered, _isMinimized;
+    private bool _isVisible, _isCovered, _isMinimized, _areChangesNeeded;
     private TaskCompletionSource<RepositoryState?> _known = new();
 
     /// <summary>Null outside of repositories, without git, and until something is known.</summary>
@@ -149,6 +149,13 @@ public sealed class RepositoryModel(RepositoryService service, SettingsStore set
         UpdateParts();
     }
 
+    /// <summary>A dialog wants to know whether there are changes, even if nothing else shows them.</summary>
+    public void SetChangesNeeded(bool areNeeded)
+    {
+        _areChangesNeeded = areNeeded;
+        UpdateParts();
+    }
+
     /// <summary>Nobody sees anything of a minimized window.</summary>
     public void SetMinimized(bool isMinimized)
     {
@@ -175,7 +182,7 @@ public sealed class RepositoryModel(RepositoryService service, SettingsStore set
     private void UpdateParts()
     {
         // The number of changes is always visible with the pane, and the status bar can show it as well.
-        var parts = _isVisible || settings.Current.StatusBar.NeedsChanges ? RepositoryParts.Changes : RepositoryParts.None;
+        var parts = _isVisible || _areChangesNeeded || settings.Current.StatusBar.NeedsChanges ? RepositoryParts.Changes : RepositoryParts.None;
         if (_isVisible && !_isCovered && View == RepositoryView.History)
             parts |= RepositoryParts.History;
         if (_isMinimized)

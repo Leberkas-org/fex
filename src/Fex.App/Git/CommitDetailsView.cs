@@ -21,11 +21,15 @@ public sealed class CommitDetailsView : Border
     private readonly Portraits _portraits;
     private readonly ScrollViewer _scroll;
     private string? _shown;
+    private readonly Action<string> _tag;
     private CancellationTokenSource? _loading;
+    private bool _canTag;
 
-    public CommitDetailsView(Portraits portraits)
+    /// <param name="tag">Creates a tag at the commit with this id.</param>
+    public CommitDetailsView(Portraits portraits, Action<string> tag)
     {
         _portraits = portraits;
+        _tag = tag;
         MaxHeight = 230;
         BorderThickness = new Thickness(0, 1, 0, 0);
         this.Themed(BorderBrushProperty, "Line");
@@ -35,6 +39,19 @@ public sealed class CommitDetailsView : Border
     }
 
     internal string? ShownText { get; private set; }
+
+    /// <summary>Null until a commit is shown.</summary>
+    internal Button? TagButton { get; private set; }
+
+    public bool CanTag
+    {
+        set
+        {
+            _canTag = value;
+            if (TagButton is not null)
+                TagButton.IsEnabled = value;
+        }
+    }
 
     /// <param name="commit">Null if none is selected.</param>
     public async void Show(GitCommit? commit, RepositoryModel model)
@@ -76,6 +93,10 @@ public sealed class CommitDetailsView : Border
         var copy = new Button { Content = "Copy id", FontSize = 12, Padding = new Thickness(6, 1) };
         copy.Classes.Add("flat");
         copy.Click += (_, _) => _ = TopLevel.GetTopLevel(this)?.Clipboard?.SetTextAsync(commit.Id);
+        TagButton = new Button { Content = "Tag...", FontSize = 12, Padding = new Thickness(6, 1), IsEnabled = _canTag };
+        TagButton.Classes.Add("flat");
+        AutomationProperties.SetName(TagButton, "Tag this commit...");
+        TagButton.Click += (_, _) => _tag(commit.Id);
         var content = new StackPanel
         {
             Margin = new Thickness(14, 12, 18, 12),
@@ -97,7 +118,7 @@ public sealed class CommitDetailsView : Border
                                 new StackPanel
                                 {
                                     Orientation = Orientation.Horizontal, Spacing = 6,
-                                    Children = { Block(GitHead.ShortId(commit.Id), 12, font: CodeFont, brush: "SecondaryText"), copy },
+                                    Children = { Block(GitHead.ShortId(commit.Id), 12, font: CodeFont, brush: "SecondaryText"), copy, TagButton },
                                 },
                             },
                         },

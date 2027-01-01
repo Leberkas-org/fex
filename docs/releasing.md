@@ -2,7 +2,7 @@
 
 ## Commit subjects
 
-Releases are made from the commit subjects on `main`, so each one needs a prefix.
+The next version and the changelog come from the commit subjects, so each one needs a prefix.
 
 | Prefix | For | Next version after 0.1.0 |
 |---|---|---|
@@ -12,26 +12,22 @@ Releases are made from the commit subjects on `main`, so each one needs a prefix
 | `docs:`, `test:`, `refactor:`, `chore:`, `ci:` | everything users do not notice | no release |
 
 The text after `feat:` and `fix:` becomes the changelog, so write it for users: `feat: open the current folder in VS Code`.
-A commit without a prefix is missing from the changelog and does not lead to a release.
+A commit without a prefix is missing from the changelog.
 
 ## Making a release
 
-1. Push to `main`. The workflow `release` opens a pull request with the next version and its changelog, and keeps it up to date.
-2. Merge that pull request. The workflow tags the version, tests and packs it, and publishes the release when all files are there.
+1. Push to `main`.
+2. In fex, choose *New version...* in the branch menu. It suggests the version that follows from the commits, creates its tag and pushes it.
+   `git tag v0.1.0` and `git push origin v0.1.0` do the same.
+
+The workflow `release` tests and packs the tagged commit, and publishes the release when all files are there.
 
 Installed copies find it within six hours, or soon after their next start.
 
-- **The packaging failed:** nothing is public yet. Run the failed job again. If the code has to change, push the fix and merge
-  the next release pull request, and delete the draft.
+- **The packaging failed:** nothing is public yet. Run the failed job again. If the code has to change, delete the draft if there is one,
+  push the fix and create the next version.
 - **A published version is broken:** revert the change with a `fix:` commit and release that. Installed copies never go back to a
   lower version.
-
-## Once per repository
-
-In *Settings > Actions > General*, turn on *Allow GitHub Actions to create and approve pull requests*. If it is greyed out, the
-organization has to allow it first.
-
-The default branch has to be `main`.
 
 ## Packing on your own computer
 

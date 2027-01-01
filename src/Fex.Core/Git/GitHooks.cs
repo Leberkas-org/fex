@@ -15,7 +15,8 @@ internal static class GitHooks
     public static IReadOnlyList<string> TriggeredBy(GitCommand command) => command switch
     {
         GitCommand.Fetch => ["reference-transaction"],
-        GitCommand.Push => ["pre-push", "reference-transaction"],
+        GitCommand.CreateTag { Remote: null } => ["reference-transaction"],
+        GitCommand.Push or GitCommand.CreateTag => ["pre-push", "reference-transaction"],
         GitCommand.Commit => ["pre-commit", "prepare-commit-msg", "commit-msg", "post-commit", .. Always],
         GitCommand.Switch or GitCommand.CreateBranch => ["post-checkout", .. Always],
         GitCommand.Pull =>
