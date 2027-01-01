@@ -1,28 +1,41 @@
 name: release
 
-# Push a tag such as v0.1.0 to publish that version.
 on:
   push:
-    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+    branches: [main]
 
 permissions: {}
 
 jobs:
+  # Keeps the release pull request up to date. After it was merged, creates the tag and a release that is still hidden.
+  release-please:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - uses: googleapis/release-please-action@v5
+        id: release
+
+  # In the same workflow, because a tag created with the default token does not start another one.
   # Can be run again if it fails, also after the release became public.
   package:
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
     runs-on: windows-latest
     permissions:
       contents: write
     env:
-      TAG: ${{ github.ref_name }}
-    defaults:
-      run:
-        shell: bash
+      TAG: ${{ needs.release-please.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
         with:
-          # The notes need all commits since the previous tag.
-          fetch-depth: 0
+          ref: ${{ needs.release-please.outputs.tag }}
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
@@ -31,11 +44,12 @@ jobs:
 
       # Newer versions of Visual Studio only set up their linker if they find vswhere.exe in the PATH.
       - run: echo 'C:\Program Files (x86)\Microsoft Visual Studio\Installer' >> "$GITHUB_PATH"
+        shell: bash
       - run: dotnet publish src/Fex.App -c Release -r win-x64 -p:Version="${TAG#v}" -o artifacts/fex
+        shell: bash
 
       - name: Get the previous release for a small update
-        env:
-          GH_TOKEN: ${{ github.token }}
+        shell: bash
         run: |
           mkdir -p artifacts/releases
           previous=$(gh release list --exclude-drafts --json tagName --jq 'map(select(.tagName != env.TAG))[0].tagName // empty')
@@ -44,16 +58,11 @@ jobs:
           fi
 
       - name: Pack
+        shell: bash
         run: bash scripts/pack.sh "${TAG#v}" artifacts/fex artifacts/releases
 
-      # Hidden until all files are there.
       - name: Upload and publish
-        env:
-          GH_TOKEN: ${{ github.token }}
+        shell: bash
         run: |
-          bash scripts/release-notes.sh "$TAG" > artifacts/notes.md
-          if ! gh release view "$TAG" > /dev/null 2>&1; then
-            gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes-file artifacts/notes.md
-          fi
           gh release upload "$TAG" artifacts/releases/upload/* --clobber
           gh release edit "$TAG" --draft=false --latest

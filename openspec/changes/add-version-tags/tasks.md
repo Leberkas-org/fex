@@ -29,7 +29,7 @@ Tests that push do so only between temporary folders and only with `FEX_PUSH_TES
 
 - [x] 5.1 Read the changes since the latest version and derive the suggestion (design decision 7); verify tests cover all prefixes, footers, versions before and after 1.0.0, previews, merges, versions on other branches and taken numbers
 - [x] 5.2 Show the numbers and the list of changes in the dialog; verify headless tests cover the summary, a long list, the hint about changes nobody notices, and a second click while the commits are read
-- [x] 5.3 Describe the release by tag in `docs/releasing.md`; verify it matches `release.yml`
+- [x] 5.3 Keep `docs/releasing.md` in line with `release.yml`; fex itself is released by merging the pull request of release-please, not with this dialog
 
 ## 6. Integration checks
 

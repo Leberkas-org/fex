@@ -45,7 +45,7 @@ If git reports the tag as up to date, fex says that it is already on the server.
 ### 7. Version numbers
 A small type in `Fex.Core/Git` parses, compares and suggests versions by the rules of Semantic Versioning, including suffixes and no leading zeros. Build information (`+...`) is refused. Only tags that start with "v" count as versions. 
 
-The suggestion comes from the commits between the highest version that the current commit contains and that commit, without merge commits, as in `scripts/release-notes.sh`. Versions on other branches do not count, but their numbers are skipped. `perf:` and `revert:` count as fixes. A preview already stands for a change as big as its numbers say, so only a bigger one leads beyond it.
+The suggestion comes from the commits between the highest version that the current commit contains and that commit, without merge commits. Versions on other branches do not count, but their numbers are skipped. `perf:` and `revert:` count as fixes. A preview already stands for a change as big as its numbers say, so only a bigger one leads beyond it.
 
 The commits are read once before the dialog opens, for at most five seconds. If that fails, the suggestion comes from the names of the tags alone. A suggestion that arrives later would replace what the user is typing.
 
